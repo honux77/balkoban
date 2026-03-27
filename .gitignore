@@ -5,3 +5,5 @@ out/
 *.noi
 *.lk
 *.sym
+.DS_Store
+tools/.venv/
