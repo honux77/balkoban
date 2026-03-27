@@ -1,0 +1,7 @@
+out/
+*.rel
+*.ihx
+*.map
+*.noi
+*.lk
+*.sym
