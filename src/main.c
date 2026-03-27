@@ -60,30 +60,36 @@ typedef struct {
 
 // Tile pixel patterns (8 bytes each)
 const u8 g_tile_pat[6][8] = {
-    // 0: EMPTY (outside)
+    // 0: EMPTY (outside - invisible)
     { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    // 1: WALL (brick)
+    // 1: WALL (brick - horizontal mortar rows, alternating brick joints)
     { 0xFF, 0x88, 0x88, 0xFF, 0x11, 0x11, 0x11, 0xFF },
-    // 2: BOX (crate)
-    { 0xFF, 0x81, 0xBD, 0xA5, 0xA5, 0xBD, 0x81, 0xFF },
-    // 3: GOAL (diamond ring)
+    // 2: BOX (wooden crate with X-brace)
+    { 0xFF, 0x81, 0xC3, 0xA5, 0xA5, 0xC3, 0x81, 0xFF },
+    // 3: GOAL (diamond ring target)
     { 0x18, 0x3C, 0x66, 0xC3, 0xC3, 0x66, 0x3C, 0x18 },
-    // 4: BOX_GOAL (crate on target)
-    { 0xFF, 0x81, 0x99, 0xBD, 0xBD, 0x99, 0x81, 0xFF },
-    // 5: FLOOR (subtle dots)
-    { 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x40, 0x00 },
+    // 4: BOX_GOAL (crate placed on target)
+    { 0xFF, 0x81, 0xC3, 0xA5, 0xA5, 0xC3, 0x81, 0xFF },
+    // 5: FLOOR (faint corner dots)
+    { 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00 },
 };
 
-// Tile colors: high nibble = FG, low nibble = BG
-// MSX palette: 1=black 3=ltgreen 4=dkblue 5=ltblue 7=cyan
+// Tile per-line colors: high nibble = FG (bit=1), low nibble = BG (bit=0)
+// MSX2 colors: 1=black 3=ltgreen 4=dkblue 5=ltblue 6=dkred 7=cyan
 //              9=ltred 10=dkyellow 11=ltyellow 12=dkgreen 14=gray 15=white
-const u8 g_tile_col[6] = {
-    0x11,  // EMPTY: black on black (invisible)
-    0xFE,  // WALL:  white(15) on gray(14)
-    0xBA,  // BOX:   ltyellow(11) on dkyellow(10)
-    0x71,  // GOAL:  cyan(7) on black(1)
-    0x3C,  // BOX_GOAL: ltgreen(3) on dkgreen(12)
-    0xE1,  // FLOOR: gray(14) on black(1)
+const u8 g_tile_cols[6][8] = {
+    // 0: EMPTY - all black
+    { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11 },
+    // 1: WALL - gray mortar rows, gray joints / dkred brick body
+    { 0xEE, 0xE6, 0xE6, 0xEE, 0xE6, 0xE6, 0xE6, 0xEE },
+    // 2: BOX - white top highlight, ltyellow/dkyellow body, shadow bottom
+    { 0xFA, 0xBA, 0xBA, 0xBA, 0xBA, 0xBA, 0xA1, 0xA1 },
+    // 3: GOAL - cyan on black (bright target)
+    { 0x71, 0x71, 0x71, 0x71, 0x71, 0x71, 0x71, 0x71 },
+    // 4: BOX_GOAL - white top, ltgreen/dkgreen body, shadow bottom
+    { 0xFC, 0x3C, 0x3C, 0x3C, 0x3C, 0x3C, 0xC1, 0xC1 },
+    // 5: FLOOR - gray dots on black
+    { 0x11, 0x11, 0xE1, 0x11, 0x11, 0x11, 0xE1, 0x11 },
 };
 
 // Digit patterns 0-9 (8x8 bitmap font)
@@ -119,22 +125,26 @@ const u8 g_letter_E[8] = { 0x7E, 0x60, 0x60, 0x78, 0x60, 0x60, 0x7E, 0x00 };
 #define PAT_T   30
 #define PAT_A   31
 
-// Player sprite pattern (8x8, single layer)
-const u8 g_sprite_pat[8] = {
-    0x3C,  // ..####..
-    0x7E,  // .######.
-    0x66,  // .##..##. (eyes)
-    0x7E,  // .######.
-    0x3C,  // ..####..
-    0xFF,  // ######## (body)
-    0x3C,  // ..####..
-    0x66,  // .##..##. (feet)
+// Player sprite patterns (8x8, 2-layer directional)
+// Indices 0-3: face detail (right, left, up, down)
+// Index 4: full body shape (drawn below detail layer)
+const u8 g_spr_pat[5][8] = {
+    { 0x00, 0x00, 0x06, 0x0E, 0x00, 0x00, 0x00, 0x00 }, // 0: face right
+    { 0x00, 0x00, 0x60, 0x70, 0x00, 0x00, 0x00, 0x00 }, // 1: face left
+    { 0x00, 0x18, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00 }, // 2: face up
+    { 0x00, 0x00, 0x00, 0x24, 0x18, 0x00, 0x00, 0x00 }, // 3: face down
+    { 0x3C, 0x7E, 0x7E, 0x7E, 0x3C, 0xFF, 0x3C, 0x66 }, // 4: body
 };
 
-// Sprite color table (16 bytes: one per scanline, SM2 format)
-// bits 3-0 = color; use light red(9) for body, black(1) for eyes
-const u8 g_sprite_col[16] = {
-    0x09, 0x09, 0x01, 0x09, 0x09, 0x0F, 0x09, 0x09,
+// SCT for detail sprite (sprite 0): black face marks on active rows
+const u8 g_spr_detail_col[16] = {
+    0x00, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+// SCT for body sprite (sprite 1): ltred head, ltblue shirt, dkred legs
+const u8 g_spr_body_col[16] = {
+    0x09, 0x09, 0x09, 0x05, 0x05, 0x05, 0x06, 0x06,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
@@ -154,7 +164,8 @@ u8  g_undo_count;
 
 u8  g_sound_timer;
 u8  g_input_timer;
-u8  g_last_dir;   // JOY_INPUT_DIR_xxx bit mask of last direction
+u8  g_last_dir;    // JOY_INPUT_DIR_xxx bit mask of last direction
+u8  g_player_dir;  // 0=right 1=left 2=up 3=down (sprite pattern index)
 
 //=============================================================================
 // VDP HELPERS
@@ -170,37 +181,27 @@ u8  g_last_dir;   // JOY_INPUT_DIR_xxx bit mask of last direction
 // GFX INIT
 //=============================================================================
 
-void write_pattern(u16 base, u8 idx, const u8* pat, u8 col) {
-    u16 pt = base + (u16)idx * 8;
-    u8  b;
-    VDP_WriteVRAM_16K(pat, pt, 8);
-    // Write color table entry (same color for all 8 lines)
-    pt = (base == VRAM_PT0) ? VRAM_CT0 :
-         (base == VRAM_PT1) ? VRAM_CT1 : VRAM_CT2;
-    pt += (u16)idx * 8;
-    for (b = 0; b < 8; b++) VPOKE(pt + b, col);
-}
-
 void load_all_patterns(void) {
-    u8 t, b, bank;
+    u8 t, bank;
+    static const u8 letter_col[8] = { 0xA1,0xA1,0xA1,0xA1,0xA1,0xA1,0xA1,0xA1 };
+    static const u8 digit_col[8]  = { 0xF1,0xF1,0xF1,0xF1,0xF1,0xF1,0xF1,0xF1 };
     u16 pt_bases[3] = { VRAM_PT0, VRAM_PT1, VRAM_PT2 };
     u16 ct_bases[3] = { VRAM_CT0, VRAM_CT1, VRAM_CT2 };
 
     for (bank = 0; bank < 3; bank++) {
-        // Game tiles 0-5
+        // Game tiles 0-5: pattern + per-line colors
         for (t = 0; t < 6; t++) {
-            VDP_WriteVRAM_16K(g_tile_pat[t], pt_bases[bank] + (u16)t * 8, 8);
-            for (b = 0; b < 8; b++)
-                VPOKE(ct_bases[bank] + (u16)t * 8 + b, g_tile_col[t]);
+            VDP_WriteVRAM_16K(g_tile_pat[t],  pt_bases[bank] + (u16)t * 8, 8);
+            VDP_WriteVRAM_16K(g_tile_cols[t], ct_bases[bank] + (u16)t * 8, 8);
         }
-        // Digits 0-9 at indices TILE_DIGIT0 .. TILE_DIGIT0+9
+        // Digits 0-9 at TILE_DIGIT0
         for (t = 0; t < 10; t++) {
             VDP_WriteVRAM_16K(g_digit_pat[t],
                               pt_bases[bank] + (u16)(TILE_DIGIT0 + t) * 8, 8);
-            for (b = 0; b < 8; b++)
-                VPOKE(ct_bases[bank] + (u16)(TILE_DIGIT0 + t) * 8 + b, 0xF1);
+            VDP_WriteVRAM_16K(digit_col,
+                              ct_bases[bank] + (u16)(TILE_DIGIT0 + t) * 8, 8);
         }
-        // Letters L,V,M,S,T,A at PAT_L..PAT_A
+        // Letters L,V,M,S,T,A
         VDP_WriteVRAM_16K(g_letter_L, pt_bases[bank] + (u16)PAT_L * 8, 8);
         VDP_WriteVRAM_16K(g_letter_V, pt_bases[bank] + (u16)PAT_V * 8, 8);
         VDP_WriteVRAM_16K(g_letter_M, pt_bases[bank] + (u16)PAT_M * 8, 8);
@@ -208,17 +209,18 @@ void load_all_patterns(void) {
         VDP_WriteVRAM_16K(g_letter_T, pt_bases[bank] + (u16)PAT_T * 8, 8);
         VDP_WriteVRAM_16K(g_letter_A, pt_bases[bank] + (u16)PAT_A * 8, 8);
         for (t = PAT_L; t <= PAT_A; t++)
-            for (b = 0; b < 8; b++)
-                VPOKE(ct_bases[bank] + (u16)t * 8 + b, 0xA1);
+            VDP_WriteVRAM_16K(letter_col, ct_bases[bank] + (u16)t * 8, 8);
     }
 }
 
 void load_sprite(void) {
     u8 i;
-    // Sprite pattern to SPT (8 bytes for 8x8 sprite 0)
-    VDP_WriteVRAM_16K(g_sprite_pat, VRAM_SPT, 8);
-    // Color table at SCT (16 bytes for sprite 0)
-    VDP_WriteVRAM_16K(g_sprite_col, VRAM_SCT, 16);
+    // 5 patterns: 0-3 = face directions, 4 = body
+    for (i = 0; i < 5; i++)
+        VDP_WriteVRAM_16K(g_spr_pat[i], VRAM_SPT + (u16)i * 8, 8);
+    // SCT: sprite 0 = face detail, sprite 1 = body
+    VDP_WriteVRAM_16K(g_spr_detail_col, VRAM_SCT + 0 * 16, 16);
+    VDP_WriteVRAM_16K(g_spr_body_col,   VRAM_SCT + 1 * 16, 16);
     // Hide all sprites
     for (i = 0; i < 32; i++)
         VPOKE(VRAM_SAT + (u16)i * 4, 0xD0);
@@ -338,14 +340,21 @@ void draw_player(void) {
     // MSX sprite Y = pixel_row - 1
     u8 sx = (u8)((g_off_x + g_px) << 3);
     u8 sy = (u8)(((g_off_y + g_py) << 3) - 1);
-    VPOKE(VRAM_SAT + 0, sy);
-    VPOKE(VRAM_SAT + 1, sx);
-    VPOKE(VRAM_SAT + 2, 0);   // pattern 0
-    VPOKE(VRAM_SAT + 3, 0);
+    // Sprite 0: face detail (direction pattern 0-3)
+    VPOKE(VRAM_SAT + 0*4 + 0, sy);
+    VPOKE(VRAM_SAT + 0*4 + 1, sx);
+    VPOKE(VRAM_SAT + 0*4 + 2, g_player_dir);
+    VPOKE(VRAM_SAT + 0*4 + 3, 0);
+    // Sprite 1: body (pattern 4)
+    VPOKE(VRAM_SAT + 1*4 + 0, sy);
+    VPOKE(VRAM_SAT + 1*4 + 1, sx);
+    VPOKE(VRAM_SAT + 1*4 + 2, 4);
+    VPOKE(VRAM_SAT + 1*4 + 3, 0);
 }
 
 void hide_player(void) {
-    VPOKE(VRAM_SAT + 0, 0xD0);
+    VPOKE(VRAM_SAT + 0*4, 0xD0);
+    VPOKE(VRAM_SAT + 1*4, 0xD0);
 }
 
 //=============================================================================
@@ -557,10 +566,11 @@ void main(void) {
 
         if (dir) {
             i8 dx = 0, dy = 0;
-            if (dir & JOY_INPUT_DIR_RIGHT) dx =  1;
-            if (dir & JOY_INPUT_DIR_LEFT)  dx = -1;
-            if (dir & JOY_INPUT_DIR_UP)    dy = -1;
-            if (dir & JOY_INPUT_DIR_DOWN)  dy =  1;
+            if (dir & JOY_INPUT_DIR_RIGHT) { dx =  1; g_player_dir = 0; }
+            if (dir & JOY_INPUT_DIR_LEFT)  { dx = -1; g_player_dir = 1; }
+            if (dir & JOY_INPUT_DIR_UP)    { dy = -1; g_player_dir = 2; }
+            if (dir & JOY_INPUT_DIR_DOWN)  { dy =  1; g_player_dir = 3; }
+            draw_player();  // turn to face direction even if blocked
             if (try_move(dx, dy)) {
                 draw_player();
                 draw_status();
