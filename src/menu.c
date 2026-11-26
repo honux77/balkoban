@@ -28,8 +28,13 @@ static void demo_draw(u8 box) {
                   (box & 1) ? 0 : 2);
 }
 
+enum { TITLE_START, TITLE_PASSWORD, TITLE_MUSIC, TITLE_ITEMS };
+static const c8* const s_title_items[TITLE_ITEMS] = { "START", "PASSWORD", "MUSIC TEST" };
+#define TITLE_MENU_X  12
+#define TITLE_MENU_Y  11
+
 u8 title_run(void) {
-    u8 sel = 0, timer = 0, box = 2;
+    u8 sel = 0, timer = 0, box = 2, i;
     bool redraw = true;
 
     cls();
@@ -44,10 +49,12 @@ u8 title_run(void) {
 
     while (1) {
         if (redraw) {
-            put_char(11, 13, sel == 0 ? (u8)('>' + PAT_HILITE) : ' ');
-            put_char(11, 15, sel == 1 ? (u8)('>' + PAT_HILITE) : ' ');
-            if (sel == 0) print_hi(13, 13, "START"); else print(13, 13, "START");
-            if (sel == 1) print_hi(13, 15, "PASSWORD"); else print(13, 15, "PASSWORD");
+            for (i = 0; i < TITLE_ITEMS; i++) {
+                u8 y = TITLE_MENU_Y + i * 2;
+                put_char(TITLE_MENU_X - 2, y, sel == i ? (u8)('>' + PAT_HILITE) : ' ');
+                if (sel == i) print_hi(TITLE_MENU_X, y, s_title_items[i]);
+                else          print(TITLE_MENU_X, y, s_title_items[i]);
+            }
             redraw = false;
         }
         Halt();
@@ -63,10 +70,12 @@ u8 title_run(void) {
             }
         }
 
-        if (g_pressed & (BTN_UP | BTN_DOWN)) { sel ^= 1; redraw = true; SFX_CURSOR(); }
+        if ((g_pressed & BTN_UP) && sel > 0)               { sel--; redraw = true; SFX_CURSOR(); }
+        if ((g_pressed & BTN_DOWN) && sel < TITLE_ITEMS - 1) { sel++; redraw = true; SFX_CURSOR(); }
         if (g_pressed & BTN_OK) {
             SFX_OK();
-            if (sel == 1) return STATE_PASSWORD;
+            if (sel == TITLE_PASSWORD) return STATE_PASSWORD;
+            if (sel == TITLE_MUSIC)    return STATE_MUSIC;
             g_cur_chapter = g_unlocked - 1;
             g_cur_level = 0xFF;   // let select pick a level
             return STATE_SELECT;
@@ -213,7 +222,7 @@ u8 select_run(void) {
     else
         s_sel = first_uncleared();
     select_draw_chapter();
-    music_play(SONG_TITLE);
+    music_play(SONG_SELECT);
     ctrl_wait_release();
 
     while (1) {
@@ -248,5 +257,60 @@ u8 select_run(void) {
             return STATE_PLAY;
         }
         if (g_pressed & BTN_BACK) return STATE_TITLE;
+    }
+}
+
+//=============================================================================
+// MUSIC TEST
+//=============================================================================
+
+#define MT_X  9
+#define MT_Y  6
+
+u8 music_test_run(void) {
+    u8 sel = 0, playing = 0xFF, i;
+    bool redraw = true;
+
+    cls();
+    music_stop();
+    print_center(2, "MUSIC TEST", true);
+    print_center(19, "UP/DOWN:SELECT  SPACE:PLAY", false);
+    print_center(20, "BS:STOP  ESC:BACK", false);
+    sprite_player(MT_X * 8 - 24, MT_Y * 8 - 4, DIR_DOWN, 1);
+
+    while (1) {
+        if (playing != 0xFF && !music_playing()) {   // a jingle finished
+            playing = 0xFF;
+            redraw = true;
+        }
+        if (redraw) {
+            for (i = 0; i < SONG_COUNT; i++) {
+                u8 y = MT_Y + i * 2;
+                clear_row(y);
+                put_char(MT_X - 1, y, sel == i ? (u8)('>' + PAT_HILITE) : ' ');
+                print_num(MT_X + 1, y, (u16)i + 1, 2, sel == i);
+                if (sel == i) print_hi(MT_X + 4, y, g_song_name[i]);
+                else          print(MT_X + 4, y, g_song_name[i]);
+                if (playing == i) print_hi(MT_X + 4 + 14, y, "<<");
+            }
+            redraw = false;
+        }
+        Halt();
+        ctrl_update();
+
+        // the player bobs to the beat while something plays
+        sprite_player(MT_X * 8 - 24, (u8)(MT_Y * 8 + sel * 16 - 4 -
+                      ((playing != 0xFF && (g_frame_count & 8)) ? 2 : 0)),
+                      DIR_RIGHT, (playing != 0xFF && (g_frame_count & 16)) ? 0 : 1);
+        g_frame_count++;
+
+        if ((g_pressed & BTN_UP) && sel > 0)              { sel--; redraw = true; }
+        if ((g_pressed & BTN_DOWN) && sel < SONG_COUNT - 1) { sel++; redraw = true; }
+        if (g_pressed & BTN_OK)   { music_play(sel); playing = sel; redraw = true; }
+        if (g_pressed & BTN_UNDO) { music_stop(); playing = 0xFF; redraw = true; }
+        if (g_pressed & BTN_MENU) {
+            music_play(SONG_TITLE);
+            return STATE_TITLE;
+        }
     }
 }

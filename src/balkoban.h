@@ -135,6 +135,7 @@ enum {
     STATE_PASSWORD,
     STATE_SELECT,
     STATE_PLAY,
+    STATE_MUSIC,
 };
 
 extern u8 g_cur_chapter;
@@ -143,4 +144,6 @@ extern u8 g_cur_level;   // global level index
 u8 title_run(void);      // menu.c - each returns the next state
 u8 password_run(void);
 u8 select_run(void);
+u8 music_test_run(void);
+extern u8 g_frame_count;   // free-running frame counter for small animations
 u8 play_run(void);       // play.c

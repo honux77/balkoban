@@ -1,4 +1,6 @@
 ; PERFECT jingle (plays once)
+#order 6
+#title PERFECT
 #tempo 160
 #loop no
 B v13 @1 q7 o5 l16 c e g >c e g >c8 r8 c2

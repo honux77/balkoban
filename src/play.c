@@ -321,7 +321,7 @@ static bool level_cleared(void) {
         print_hi(23, STATUS_ROW, (const c8*)pw);
         print_center(STATUS_ROW + 1, "PUSH SPACE", false);
         ctrl_wait_release();
-        music_play(SONG_TITLE);
+        music_play(SONG_SELECT);
         do { Halt(); ctrl_update(); } while (!(g_pressed & BTN_OK));
         ctrl_wait_release();
         return false;   // back to level select to show the new chapter

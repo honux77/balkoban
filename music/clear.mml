@@ -1,4 +1,6 @@
 ; CLEAR jingle (plays once)
+#order 5
+#title STAGE CLEAR
 #tempo 180
 #loop no
 B v13 @1 q7 o5 l16 c e g >c8< g >c4.

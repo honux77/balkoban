@@ -1,4 +1,6 @@
 ; TITLE - original tune, warm and slightly odd in F major (EarthBound-ish feel)
+#order 1
+#title TITLE
 #tempo 100
 #loop yes
 

@@ -1,5 +1,7 @@
 ; PUZZLE 1 - original tune, swing shuffle in C (Dr. Mario-ish feel)
 ; grid: l12 = triplet eighth; a swung pair is "x6 y12" (2:1)
+#order 3
+#title PUZZLE 1
 #tempo 150
 #loop yes
 
