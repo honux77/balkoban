@@ -39,6 +39,7 @@ u8 title_run(void) {
 
     cls();
     floor_theme(0);
+    sprite_character(0);
     if (!music_playing()) music_play(SONG_TITLE);
     print_big(8, 3, "BALKOBAN");
     print(2, 18, "TILES  DANI MACCARI");
@@ -161,8 +162,10 @@ static void select_draw_slot(u8 i, bool cursor) {
     put_metatile(x, y, progress_is_cleared(lv) ? TILE_BOX_GOAL : TILE_BOX);
     print_num(x, y + 2, (u16)i + 1, 2, cursor);
     put_char(x + 2, y + 2, progress_is_perfect(lv) ? (u8)('*' + PAT_HILITE) : ' ');
-    if (cursor)
+    if (cursor) {
+        sprite_character(lv & 1);      // who plays this stage
         sprite_player((u8)((x - 2) << 3), (u8)(y << 3), DIR_RIGHT, 1);
+    }
 }
 
 static void select_draw_chapter(void) {
@@ -273,6 +276,7 @@ u8 music_test_run(void) {
 
     cls();
     music_stop();
+    sprite_character(0);
     print_center(2, "MUSIC TEST", true);
     print_center(21, "A/SPACE:PLAY/STOP", false);
     print_center(22, "B/ESC:BACK", false);

@@ -66,6 +66,7 @@ void print_num(u8 x, u8 y, u16 val, u8 digits, bool hi);
 void clear_row(u8 y);
 void put_metatile(u8 x, u8 y, u8 tile);          // x,y in 8x8 char cells
 void print_big(u8 x, u8 y, const c8* str);       // 2x2 char letters (title)
+void sprite_character(u8 c);                      // 0 = boy, 1 = girl
 void sprite_player(u8 x, u8 y, u8 dir, u8 frame); // x,y in pixels
 void sprite_hide(void);
 void sprite_box(u8 x, u8 y);                     // sliding crate, pixels

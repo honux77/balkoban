@@ -11,9 +11,9 @@
 #define COL_BLACK        1
 #define COL_WHITE        15
 #define COL_YELLOW       11
-#define COL_ORANGE       6
-#define COL_GRAY         9
-#define COL_LIME         5   // done-crate body (flashed on clear)
+#define COL_ORANGE       5
+#define COL_GRAY         8
+#define COL_LIME         4   // done-crate body (flashed on clear)
 
 // Floor themes: palette slots of the 3 grass shades, rewritten per chapter
 #define PAL_FLOOR0       14
@@ -32,6 +32,7 @@ extern const u8 g_palette[32];
 extern const u8 g_tile_pat[224];
 extern const u8 g_tile_col[224];
 // Sprite patterns: ((dir*FRAMES + frame)*LAYERS + layer)*32
-extern const u8 g_spr_pat[1152];
+#define GFX_CHARS        2   // BOY, GIRL
+extern const u8 g_spr_pat[GFX_CHARS][1152];
 // Sprite line colours: ((dir*FRAMES + frame)*LAYERS + layer)*16
-extern const u8 g_spr_col[576];
+extern const u8 g_spr_col[GFX_CHARS][576];

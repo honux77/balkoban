@@ -4,6 +4,7 @@
 #define VPOKE(addr, val)  VDP_Poke_16K((val), (u16)(addr))
 
 static u8 s_spr_shown;   // dir*FRAMES+frame currently in SCT (0xFF = none)
+static u8 s_chr;         // character whose frames are in the sprite pattern table
 static u8 s_big_next;    // next free pattern for print_big
 
 // Write one 8-byte pattern + 8-byte colour into the same slot of all 3 banks
@@ -45,9 +46,10 @@ void video_init(void) {
     }
     load_font();
 
-    VDP_WriteVRAM_16K(g_spr_pat, VRAM_SPT, sizeof(g_spr_pat));
+    s_chr = 0xFF;
+    sprite_character(0);
     // crate sprite right after the player frames; its colours never change
-    VDP_WriteVRAM_16K(g_box_spr_pat, VRAM_SPT + sizeof(g_spr_pat), sizeof(g_box_spr_pat));
+    VDP_WriteVRAM_16K(g_box_spr_pat, VRAM_SPT + sizeof(g_spr_pat[0]), sizeof(g_box_spr_pat));
     VDP_WriteVRAM_16K(g_box_spr_col, VRAM_SCT + GFX_SPR_LAYERS * 16, sizeof(g_box_spr_col));
     for (i = 0; i < 32; i++)
         VPOKE(VRAM_SAT + (u16)i * 4, 0xD8);   // 216 = end of sprite list
@@ -140,12 +142,20 @@ void print_big(u8 x, u8 y, const c8* str) {
     }
 }
 
+// Load one character's 36 frame patterns (the table only fits one at a time)
+void sprite_character(u8 c) {
+    if (c == s_chr) return;
+    s_chr = c;
+    VDP_WriteVRAM_16K(g_spr_pat[c], VRAM_SPT, sizeof(g_spr_pat[0]));
+    s_spr_shown = 0xFF;               // colours must be reloaded too
+}
+
 void sprite_player(u8 x, u8 y, u8 dir, u8 frame) {
     u8 i;
     u8 anim = dir * GFX_SPR_FRAMES + frame;
     u16 sat = VRAM_SAT;
     if (anim != s_spr_shown) {   // per-line colours only change with the frame
-        VDP_WriteVRAM_16K(g_spr_col + (u16)anim * (GFX_SPR_LAYERS * 16),
+        VDP_WriteVRAM_16K(g_spr_col[s_chr] + (u16)anim * (GFX_SPR_LAYERS * 16),
                           VRAM_SCT, GFX_SPR_LAYERS * 16);
         s_spr_shown = anim;
     }
@@ -162,7 +172,7 @@ void sprite_hide(void) {
 }
 
 // Crate sprite = SAT entries 3..5 (after the player's three)
-#define BOX_SPR_PAT  (sizeof(g_spr_pat) / 32)   // first 16x16 pattern of the crate
+#define BOX_SPR_PAT  (sizeof(g_spr_pat[0]) / 32)   // first 16x16 pattern of the crate
 
 void sprite_box(u8 x, u8 y) {
     u8 i;

@@ -115,6 +115,7 @@ static void start_level(void) {
     floor_theme(g_cur_chapter);
     load_level(g_cur_level);
     cls();
+    sprite_character(g_cur_level & 1);   // the two heroes take turns
     for (y = 0; y < s_map_h; y++)
         for (x = 0; x < s_map_w; x++)
             draw_cell(x, y);
