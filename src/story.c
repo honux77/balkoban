@@ -245,7 +245,7 @@ static void credits(void) {
     cls();
     music_play(SONG_ENDING);
     print_big(9, 3, "THE END");
-    print_center(8,  "HYEONJUN & HYEJI", true);
+    print_center(8,  "NAMJU & SUYEONG", true);
     print(3, 11, "GAME");   print(11, 11, "HONUX");
     print(3, 12, "ART");    print(11, 12, "G.P. TEE");
     print(3, 13, "MUSIC");  print(11, 13, "C. LAUDE");
