@@ -5,9 +5,11 @@
 #define SONG_SELECT     1
 #define SONG_PUZZLE1    2
 #define SONG_PUZZLE2    3
-#define SONG_CLEAR      4
-#define SONG_PERFECT    5
-#define SONG_COUNT     6
+#define SONG_PUZZLE3    4
+#define SONG_PUZZLE4    5
+#define SONG_CLEAR      6
+#define SONG_PERFECT    7
+#define SONG_COUNT     8
 
 extern const u16 g_note_period[96];
 extern const u8* const g_song_data[SONG_COUNT][3];   // channel A, B, C

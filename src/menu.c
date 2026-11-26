@@ -265,7 +265,7 @@ u8 select_run(void) {
 //=============================================================================
 
 #define MT_X  9
-#define MT_Y  6
+#define MT_Y  5
 
 u8 music_test_run(void) {
     u8 sel = 0, playing = 0xFF, i;
@@ -274,8 +274,8 @@ u8 music_test_run(void) {
     cls();
     music_stop();
     print_center(2, "MUSIC TEST", true);
-    print_center(19, "UP/DOWN:SELECT  SPACE:PLAY", false);
-    print_center(20, "BS:STOP  ESC:BACK", false);
+    print_center(21, "UP/DOWN:SELECT  SPACE:PLAY", false);
+    print_center(22, "BS:STOP  ESC:BACK", false);
     sprite_player(MT_X * 8 - 24, MT_Y * 8 - 4, DIR_DOWN, 1);
 
     while (1) {

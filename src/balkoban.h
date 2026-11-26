@@ -107,6 +107,7 @@ void sound_play(u16 period, u8 vol, u8 dur);   // effect on channel A
 void music_play(u8 song);                       // SONG_xxx from music.h
 void music_stop(void);
 bool music_playing(void);
+u8   music_current(void);                       // last SONG_xxx requested, 0xFF none
 #define SFX_CURSOR()  sound_play(100, 8, 2)
 #define SFX_OK()      sound_play(60, 12, 6)
 #define SFX_BUMP()    sound_play(400, 8, 4)

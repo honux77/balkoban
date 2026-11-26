@@ -101,13 +101,17 @@ static void draw_status(void) {
     print(1, STATUS_ROW + 1, "BS:UNDO  F1:RETRY  ESC:MENU");
 }
 
-static u8 chapter_song(void) {
-    return (g_cur_chapter & 1) ? SONG_PUZZLE2 : SONG_PUZZLE1;
+// The four puzzle tunes take turns, one per stage
+static const u8 s_stage_songs[4] = { SONG_PUZZLE1, SONG_PUZZLE2, SONG_PUZZLE3, SONG_PUZZLE4 };
+
+static u8 stage_song(void) {
+    return s_stage_songs[g_cur_level & 3];
 }
 
 static void start_level(void) {
     u8 x, y;
-    music_play(chapter_song());
+    if (music_current() != stage_song() || !music_playing())
+        music_play(stage_song());   // retry keeps the tune running
     floor_theme(g_cur_chapter);
     load_level(g_cur_level);
     cls();
