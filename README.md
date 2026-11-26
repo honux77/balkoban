@@ -22,14 +22,23 @@ MSX2용 소코반 게임입니다. 물류센터 아르바이트생 두 명이 �
 | ![1장 첫 출근](docs/screenshots/ch01.png) | ![스토리 모드](docs/screenshots/storymode.png) |
 | ![7장 엇갈림](docs/screenshots/ch07.png) | ![엔딩](docs/screenshots/end4.png) |
 
+## 바로 플레이
+
+- **브라우저에서:** [▶ WebMSX로 실행](https://webmsx.org/?MACHINE=MSX2J&ROM=https://raw.githubusercontent.com/honux77/balkoban/main/release/balkoban.rom&ROM_FORMAT=ASCII16)
+  - 설치 없이 브라우저에서 바로 실행됩니다.
+  - 키보드: 방향키로 이동, Space로 되돌리기와 확인, Esc로 메뉴와 건너뛰기. 전체 조작은 아래 [조작](#조작) 표를 보세요.
+- **ROM 내려받기:** [릴리스 페이지](https://github.com/honux77/balkoban/releases/latest)에서 `balkoban.rom`을 받아 에뮬레이터나 실기 플래시 카트리지에서 실행합니다.
+
 ## 실행 환경
 
 - **MSX2, VRAM 128KB.** 스토리 장면이 SCREEN 7을 씁니다. 일부 유럽 MSX2(VRAM 64KB)에서는 스토리 화면이 깨집니다.
 - **1MB ASCII16 메가롬.** 에뮬레이터에서는 롬 타입을 `ASCII16`으로 지정합니다.
 
 ```
-openmsx -machine MSX2 -cart out/balkoban.rom -romtype ASCII16
+openmsx -machine MSX2 -cart balkoban.rom -romtype ASCII16
 ```
+
+`release/balkoban.rom`은 WebMSX 실행용으로 저장소에 넣어 둔 최신 릴리스 ROM입니다. 릴리스할 때 `out/balkoban.rom`을 복사해 함께 커밋합니다.
 
 ## 조작
 
