@@ -1,5 +1,6 @@
 // balkoban - title, password entry, chapter/level select
 #include "balkoban.h"
+#include "music.h"
 
 static const c8 s_pw_alpha[] = "BCDFGHJKLMNPQRSTVWXZ";   // matches tools/map2c.py
 #define PW_ALPHA_LEN  20
@@ -32,6 +33,7 @@ u8 title_run(void) {
     bool redraw = true;
 
     cls();
+    if (!music_playing()) music_play(SONG_TITLE);
     print_big(8, 3, "BALKOBAN");
     print(2, 18, "TILES  DANI MACCARI");
     print(2, 19, "CHARA  ROUTE1RODENT (CC-BY-SA)");
@@ -48,7 +50,6 @@ u8 title_run(void) {
             redraw = false;
         }
         Halt();
-        sound_update();
         ctrl_update();
 
         if (++timer == 30) {   // advance the demo every half second
@@ -100,7 +101,6 @@ u8 password_run(void) {
             redraw = false;
         }
         Halt();
-        sound_update();
         ctrl_update();
 
         if (g_pressed & BTN_UP)   { idx[pos] = (idx[pos] + 1) % PW_ALPHA_LEN; redraw = true; SFX_CURSOR(); }
@@ -125,7 +125,7 @@ u8 password_run(void) {
                 print(10, 15, "CHAPTER");
                 print_num(18, 15, (u16)c + 1, 2, true);
                 print(21, 15, "OK!");
-                for (i = 0; i < 60; i++) { Halt(); sound_update(); }
+                for (i = 0; i < 60; i++) Halt();
                 return STATE_SELECT;
             }
         }
@@ -212,12 +212,12 @@ u8 select_run(void) {
     else
         s_sel = first_uncleared();
     select_draw_chapter();
+    music_play(SONG_TITLE);
     ctrl_wait_release();
 
     while (1) {
         u8 old = s_sel;
         Halt();
-        sound_update();
         ctrl_update();
         size = g_chapter_size[g_cur_chapter];
 

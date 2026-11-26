@@ -93,12 +93,15 @@ u8   ctrl_dir_repeat(void);      // direction with auto-repeat (play field)
 void ctrl_wait_release(void);
 
 //=============================================================================
-// sound (play.c)
+// sound.c
 //=============================================================================
 
+// sound.c - runs from the VBlank interrupt; these only post requests
 void sound_init(void);
-void sound_play(u16 period, u8 vol, u8 dur);
-void sound_update(void);
+void sound_play(u16 period, u8 vol, u8 dur);   // effect on channel A
+void music_play(u8 song);                       // SONG_xxx from music.h
+void music_stop(void);
+bool music_playing(void);
 #define SFX_CURSOR()  sound_play(100, 8, 2)
 #define SFX_OK()      sound_play(60, 12, 6)
 #define SFX_BUMP()    sound_play(400, 8, 4)

@@ -20,6 +20,10 @@ python3 "$SCRIPT_DIR/tools/map2c.py" "$SCRIPT_DIR"/maps/*.txt \
     --layout "$SCRIPT_DIR/maps/layout.txt" \
     -o "$SCRIPT_DIR/src/levels.h"
 
+# Step 1a: compile music (MML -> src/music.h/.c)
+echo "=== Generating music data ==="
+python3 "$SCRIPT_DIR/tools/mml2c.py" "$SCRIPT_DIR"/music/*.mml -o "$SCRIPT_DIR/src/music.h"
+
 # Step 1b: convert PNG graphics (needs Pillow in tools/.venv; gfx.h is committed)
 VENV_PY="$SCRIPT_DIR/tools/.venv/bin/python3"
 if [ -x "$VENV_PY" ]; then

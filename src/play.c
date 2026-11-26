@@ -1,6 +1,6 @@
 // balkoban - play field: level load, moves, undo, pause menu, clear sequence
 #include "balkoban.h"
-#include "psg.h"
+#include "music.h"
 
 #define UNDO_MAX      250
 #define IDLE_FRAMES   10    // walk pose -> standing pose
@@ -25,34 +25,9 @@ static u8  s_frame;            // 0..2 (1 = standing)
 static u8  s_step;             // alternates walk frame 0/2
 static u8  s_idle;
 
-static u8  s_sound_timer;
-
-//=============================================================================
-// SOUND
-//=============================================================================
-
-void sound_init(void) {
-    PSG_SetMixer(0x3E);   // channel A tone only
-    PSG_SetVolume(0, 0);
-    s_sound_timer = 0;
-}
-
-void sound_play(u16 period, u8 vol, u8 dur) {
-    PSG_SetTone(0, period);
-    PSG_SetVolume(0, vol);
-    s_sound_timer = dur;
-}
-
-void sound_update(void) {
-    if (s_sound_timer && !--s_sound_timer)
-        PSG_SetVolume(0, 0);
-}
 
 static void wait_frames(u8 n) {
-    while (n--) {
-        sound_update();
-        Halt();
-    }
+    while (n--) Halt();
 }
 
 //=============================================================================
@@ -127,8 +102,13 @@ static void draw_status(void) {
     print(1, STATUS_ROW + 1, "BS:UNDO  F1:RETRY  ESC:MENU");
 }
 
+static u8 chapter_song(void) {
+    return (g_cur_chapter & 1) ? SONG_PUZZLE2 : SONG_PUZZLE1;
+}
+
 static void start_level(void) {
     u8 x, y;
+    music_play(chapter_song());
     load_level(g_cur_level);
     cls();
     for (y = 0; y < s_map_h; y++)
@@ -243,7 +223,6 @@ static u8 pause_menu(void) {
             redraw = false;
         }
         Halt();
-        sound_update();
         ctrl_update();
         if ((g_pressed & BTN_LEFT) && sel > 0)               { sel--; redraw = true; SFX_CURSOR(); }
         if ((g_pressed & BTN_RIGHT) && sel < PAUSE_COUNT - 1) { sel++; redraw = true; SFX_CURSOR(); }
@@ -259,14 +238,9 @@ static u8 pause_menu(void) {
 // CLEAR SEQUENCE
 //=============================================================================
 
-static void jingle(void) {
-    u16 p;
-    for (p = 200; p >= 20; p -= 10) {   // ascending sweep
-        PSG_SetTone(0, p);
-        PSG_SetVolume(0, 14);
-        Halt(); Halt();
-    }
-    PSG_SetVolume(0, 0);
+static void play_jingle(u8 song) {
+    music_play(song);
+    while (music_playing()) Halt();
 }
 
 // Next uncleared level in this chapter after the current one; 0xFF if none
@@ -295,8 +269,7 @@ static bool level_cleared(void) {
     print_center(STATUS_ROW, perfect ? "PERFECT!" : "STAGE CLEAR!", true);
     if (!perfect && par)
         print_center(STATUS_ROW + 1, "TRY FOR PAR WITH RETRY", false);
-    jingle();
-    if (perfect) jingle();
+    play_jingle(perfect ? SONG_PERFECT : SONG_CLEAR);
 
     if (progress_try_unlock(g_cur_chapter)) {
         u8 pw[5], i;
@@ -309,6 +282,7 @@ static bool level_cleared(void) {
         print_hi(23, STATUS_ROW, (const c8*)pw);
         print_center(STATUS_ROW + 1, "PUSH SPACE", false);
         ctrl_wait_release();
+        music_play(SONG_TITLE);
         do { Halt(); ctrl_update(); } while (!(g_pressed & BTN_OK));
         ctrl_wait_release();
         return false;   // back to level select to show the new chapter
@@ -333,7 +307,6 @@ u8 play_run(void) {
     while (1) {
         u8 dir;
         Halt();
-        sound_update();
         ctrl_update();
 
         dir = ctrl_dir_repeat();
