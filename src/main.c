@@ -44,6 +44,42 @@ void seg_copy(u8 seg, const u8* src, u8* dst, u16 n) {
     EnableInterrupt();
 }
 
+// Send n bytes (n = 256 * k, k >= 1) from HL to the VDP data port.
+// sdcccall(1): src in HL, n in DE.
+static void vram_otir(const u8* src, u16 n) __naked {
+    src; n;
+    __asm
+        ld   c, #0x98
+        ld   b, #0
+    00001$:
+        otir
+        dec  d
+        jr   nz, 00001$
+        ret
+    __endasm;
+}
+
+// Copy n bytes (a multiple of 256, at most 16 KB) from ROM segment seg
+// (seen at 8000h-BFFFh) to VRAM address vaddr (< 64 KB, 17-bit mode).
+// Same rules as seg_copy. Works in 2 KB pieces so interrupts are never
+// off for more than ~12 ms. Turn the display off first in bitmap modes:
+// otir is faster than the V9938 accepts while it draws.
+void seg_to_vram(u8 seg, const u8* src, u16 vaddr, u16 n) {
+    while (n) {
+        u16 k = n > 2048 ? 2048 : n;
+        DisableInterrupt();
+        io_VDP_Reg = (u8)(vaddr >> 14);         // R#14: A16-A14
+        io_VDP_Reg = 0x80 | 14;
+        io_VDP_Reg = (u8)vaddr;                 // A7-A0
+        io_VDP_Reg = (u8)((vaddr >> 8) & 0x3F) | 0x40;   // A13-A8, write
+        SET_BANK_SEGMENT(1, seg);
+        vram_otir(src, k);
+        SET_BANK_SEGMENT(1, 1);
+        EnableInterrupt();
+        src += k; vaddr += k; n -= k;
+    }
+}
+
 void main(void) {
     u8 state = STATE_TITLE;
     g_frame_count = 0;   // RAM is not cleared at boot

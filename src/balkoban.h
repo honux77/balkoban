@@ -157,6 +157,7 @@ extern bool g_cheat;       // hidden auto-solve unlocked
 extern u8 g_sol_buf[];     // packed solution, 2 bits per move (0 U, 1 R, 2 D, 3 L)
 u16 solution_load(u8 level);   // main.c (segment 0); returns the move count
 void seg_copy(u8 seg, const u8* src, u8* dst, u16 n);   // main.c (segment 0)
+void seg_to_vram(u8 seg, const u8* src, u16 vaddr, u16 n); // main.c, n = 256*k
 u8 play_run(void);       // play.c
 
 // story.c - illustrated scenes (prologue, interludes, ending)

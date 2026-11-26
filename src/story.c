@@ -98,11 +98,16 @@ static bool frame(void) {
 
 static void load_ill(u8 i) {
     u32 off = (u32)i * ILL_BYTES;
-    u16 k;
-    for (k = 0; k < ILL_LINES; k++, off += 256) {
-        seg_copy(ILL_SEG0 + (u8)(off >> 14), (const u8*)(0x8000u + ((u16)off & 0x3FFFu)), s_buf, 256);
-        VDP_WriteVRAM_128K(s_buf, VA(0, k), 0, 256);
+    u16 v = 0, left = ILL_BYTES;
+    VDP_EnableDisplay(false);
+    while (left) {   // one run per ROM segment the image touches
+        u16 in_seg = (u16)off & 0x3FFFu;
+        u16 run = 0x4000u - in_seg;
+        if (run > left) run = left;
+        seg_to_vram(ILL_SEG0 + (u8)(off >> 14), (const u8*)(0x8000u + in_seg), v, run);
+        off += run; v += run; left -= run;
     }
+    VDP_EnableDisplay(true);
     seg_copy(STORY_SEG, g_ill_pal + (u16)i * 32, s_pal, 32);
 }
 
@@ -110,7 +115,8 @@ static void load_ill(u8 i) {
 // Text box
 
 static void box_clear(void) {
-    VDP_FillVRAM_128K(FILL(STORY_COL_BG), VA(0, BOX_Y), 0, (u16)BOX_LINES * 256);
+    VDP_CommandHMMV(0, BOX_Y, 512, BOX_LINES, FILL(STORY_COL_BG));   // VDP hardware fill
+    VDP_CommandWait();
 }
 
 // Draw a glyph at (x, y) (box-relative, 256-px units); returns its advance.
@@ -183,7 +189,8 @@ static void screen_setup(void) {
     VDP_SetLineCount(VDP_LINE_212);
     VDP_EnableSprite(false);
     VDP_SetColor(STORY_COL_BG);
-    VDP_FillVRAM_128K(FILL(STORY_COL_BG), 0, 0, VA(0, 212));
+    VDP_CommandHMMV(0, 0, 512, 212, FILL(STORY_COL_BG));
+    VDP_CommandWait();
 }
 
 static void screen_restore(void) {
