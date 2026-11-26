@@ -164,6 +164,7 @@ u8 play_run(void);       // play.c
 extern u8 g_story_next;  // scene for STATE_STORY, 0xFF = none
 void story_init(void);
 bool story_seen(u8 scene);
+void story_mark_seen(u8 last);   // scenes 0..last count as seen
 void story_play(u8 scene);
 u8 story_run(void);
 u8 gallery_run(void);    // replay scenes already seen

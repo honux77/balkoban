@@ -55,6 +55,10 @@ void story_init(void) {
     g_story_next = 0xFF;
 }
 
+void story_mark_seen(u8 last) {
+    s_seen |= (u16)((2u << last) - 1);
+}
+
 bool story_seen(u8 scene) {
     return (s_seen & (1u << scene)) != 0;
 }

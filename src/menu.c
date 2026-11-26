@@ -139,6 +139,7 @@ u8 password_run(void) {
                 if (g_unlocked < (u8)c + 1) g_unlocked = (u8)c + 1;
                 g_cur_chapter = (u8)c;
                 g_cur_level = 0xFF;
+                story_mark_seen((u8)c);   // prologue + interludes 1..c are behind us
                 print(10, 15, "CHAPTER");
                 print_num(18, 15, (u16)c + 1, 2, true);
                 print(21, 15, "OK!");
