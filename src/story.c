@@ -247,10 +247,12 @@ static void credits(void) {
     print_big(9, 3, "THE END");
     print_center(8,  "HYEONJUN & HYEJI", true);
     print(3, 11, "GAME");   print(11, 11, "HONUX");
-    print(3, 13, "TILES");  print(11, 13, "DANI MACCARI");
-    print(3, 14, "CHARA");  print(11, 14, "ROUTE1RODENT");
-    print(3, 15, "LEVELS"); print(11, 15, "JORDI DOMENECH ET AL.");
-    print(3, 16, "FONT");   print(11, 16, "GALMURI BY QUIPLE");
+    print(3, 12, "ART");    print(11, 12, "G.P. TEE");
+    print(3, 13, "MUSIC");  print(11, 13, "C. LAUDE");
+    print(3, 14, "TILES");  print(11, 14, "DANI MACCARI");
+    print(3, 15, "CHARA");  print(11, 15, "ROUTE1RODENT");
+    print(3, 16, "LEVELS"); print(11, 16, "JORDI DOMENECH ET AL.");
+    print(3, 17, "FONT");   print(11, 17, "GALMURI BY QUIPLE");
     print_center(19, "THANK YOU FOR PLAYING!", true);
     for (t = 0; ; t++) {
         Halt();

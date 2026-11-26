@@ -6,6 +6,9 @@ out/
 *.lk
 *.sym
 .DS_Store
+.env
 tools/.venv/
 __pycache__/
 tools/generated.txt
+# illustration sources (converted data in src/ill is committed)
+story/ill/*.png
