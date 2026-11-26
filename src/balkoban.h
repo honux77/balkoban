@@ -82,15 +82,17 @@ void floor_theme(u8 theme);                      // recolour the floor shades
 #define BTN_DOWN   0x02
 #define BTN_LEFT   0x04
 #define BTN_RIGHT  0x08
-#define BTN_OK     0x10   // Space / Return / trigger A
-#define BTN_UNDO   0x20   // BS / trigger B          (in menus: back)
-#define BTN_MENU   0x40   // Esc                     (in menus: back)
-#define BTN_RESET  0x80   // F1
+#define BTN_A      0x10   // trigger A, Space, Return   play: undo   menus: confirm
+#define BTN_B      0x20   // trigger B, Esc, M          play: pause  menus: back
+#define BTN_BS     0x40   // BS (keyboard undo / back)
+#define BTN_RESET  0x80   // F1 (instant retry)
 #define BTN_DIRS   0x0F
-#define BTN_BACK   (BTN_UNDO | BTN_MENU)
+#define BTN_OK     BTN_A
+#define BTN_BACK   (BTN_B | BTN_BS)
 
 extern u8 g_held;      // buttons down this frame
 extern u8 g_pressed;   // buttons that went down this frame
+extern u8 g_released;  // buttons that went up this frame
 
 void ctrl_init(void);
 void ctrl_update(void);          // call once per frame

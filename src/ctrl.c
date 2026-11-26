@@ -6,6 +6,7 @@
 
 u8 g_held;
 u8 g_pressed;
+u8 g_released;
 
 static u8 s_repeat_timer;
 
@@ -13,6 +14,7 @@ static u8 s_repeat_timer;
 void ctrl_init(void) {
     g_held = 0;
     g_pressed = 0;
+    g_released = 0;
     s_repeat_timer = 0;
 }
 
@@ -27,11 +29,13 @@ void ctrl_update(void) {
     if ((jd & JOY_INPUT_DIR_RIGHT) || Keyboard_IsKeyPressed(KEY_RIGHT)) b |= BTN_RIGHT;
     if (JOY_GET_A(joy) || Keyboard_IsKeyPressed(KEY_SPACE) ||
         Keyboard_IsKeyPressed(KEY_RETURN))                              b |= BTN_OK;
-    if (JOY_GET_B(joy) || Keyboard_IsKeyPressed(KEY_BS))                b |= BTN_UNDO;
-    if (Keyboard_IsKeyPressed(KEY_ESC))                                 b |= BTN_MENU;
+    if (JOY_GET_B(joy) || Keyboard_IsKeyPressed(KEY_ESC) ||
+        Keyboard_IsKeyPressed(KEY_M))                                   b |= BTN_B;
+    if (Keyboard_IsKeyPressed(KEY_BS))                                  b |= BTN_BS;
     if (Keyboard_IsKeyPressed(KEY_F1))                                  b |= BTN_RESET;
 
-    g_pressed = b & (u8)~g_held;
+    g_pressed  = b & (u8)~g_held;
+    g_released = g_held & (u8)~b;
     g_held = b;
 }
 

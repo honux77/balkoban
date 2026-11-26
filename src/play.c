@@ -98,7 +98,7 @@ static void draw_status(void) {
     }
     if (progress_is_perfect(g_cur_level))      print_hi(27, STATUS_ROW, "**");
     else if (progress_is_cleared(g_cur_level)) print_hi(27, STATUS_ROW, "*");
-    print(1, STATUS_ROW + 1, "BS:UNDO  F1:RETRY  ESC:MENU");
+    print(0, STATUS_ROW + 1, "A/SPC:UNDO  B/ESC:MENU  F1:RETRY");
 }
 
 // The four puzzle tunes take turns, one per stage
@@ -323,7 +323,7 @@ static bool level_cleared(void) {
         print_num(10, STATUS_ROW, (u16)g_cur_chapter + 2, 2, false);
         print(13, STATUS_ROW, "OPEN!  PW");
         print_hi(23, STATUS_ROW, (const c8*)pw);
-        print_center(STATUS_ROW + 1, "PUSH SPACE", false);
+        print_center(STATUS_ROW + 1, "PRESS A / SPACE", false);
         ctrl_wait_release();
         music_play(SONG_SELECT);
         do { Halt(); ctrl_update(); } while (!(g_pressed & BTN_OK));
@@ -343,7 +343,33 @@ static bool level_cleared(void) {
 // MAIN LOOP
 //=============================================================================
 
+#define UNDO_DELAY    18   // hold A this long before undo repeats
+#define UNDO_REPEAT   4    // then one undo every N frames
+#define RETRY_HOLD    60   // frames of A+B to retry
+#define GAUGE_X       11   // retry gauge on the hint row
+#define GAUGE_LEN     10
+
+static void draw_retry_gauge(u8 t) {
+    u8 i, fill = (u8)((u16)t * GAUGE_LEN / RETRY_HOLD);
+    clear_row(STATUS_ROW + 1);
+    print_hi(1, STATUS_ROW + 1, "RETRY");
+    put_char(GAUGE_X - 1, STATUS_ROW + 1, '[');
+    for (i = 0; i < GAUGE_LEN; i++)
+        put_char(GAUGE_X + i, STATUS_ROW + 1, i < fill ? (u8)('#' + PAT_HILITE) : '.');
+    put_char(GAUGE_X + GAUGE_LEN, STATUS_ROW + 1, ']');
+}
+
+static void do_undo(void) {
+    undo_move();
+    draw_player();
+    draw_moves();
+}
+
 u8 play_run(void) {
+    u8 undo_timer = 0;     // auto-repeat for a held A
+    u8 retry_hold = 0;     // frames A+B held together
+    bool b_combo = false;  // B was part of an A+B hold: don't open the menu
+
     start_level();
     ctrl_wait_release();
 
@@ -351,6 +377,25 @@ u8 play_run(void) {
         u8 dir;
         Halt();
         ctrl_update();
+
+        // --- A+B held: retry gauge (takes priority over everything else) ---
+        if ((g_held & (BTN_A | BTN_B)) == (BTN_A | BTN_B)) {
+            b_combo = true;
+            if (++retry_hold >= RETRY_HOLD) {
+                retry_hold = 0;
+                SFX_OK();
+                start_level();
+                ctrl_wait_release();
+                b_combo = false;
+                continue;
+            }
+            if ((retry_hold & 3) == 0) draw_retry_gauge(retry_hold);
+            continue;
+        }
+        if (retry_hold) {              // released early: restore the hint row
+            retry_hold = 0;
+            draw_status();
+        }
 
         dir = ctrl_dir_repeat();
         if (dir) {
@@ -378,15 +423,24 @@ u8 play_run(void) {
             draw_player();
         }
 
-        if (g_pressed & BTN_UNDO) {
-            undo_move();
-            draw_player();
-            draw_moves();
+        // --- undo: A / Space / BS, repeating while held ---
+        if (g_pressed & (BTN_A | BTN_BS)) {
+            do_undo();
+            undo_timer = UNDO_DELAY;
+        } else if (g_held & (BTN_A | BTN_BS)) {
+            if (undo_timer) undo_timer--;
+            else { do_undo(); undo_timer = UNDO_REPEAT; }
         }
-        if (g_pressed & BTN_RESET) {
+
+        if (g_pressed & BTN_RESET)
             start_level();
-        }
-        if (g_pressed & (BTN_MENU | BTN_OK)) {
+
+        // --- pause menu: on B *release*, so A+B can be told apart ---
+        if (g_held & BTN_B) {
+            if (g_held & BTN_A) b_combo = true;
+        } else if (b_combo) {
+            b_combo = false;
+        } else if (g_released & BTN_B) {
             switch (pause_menu()) {
             case PAUSE_RETRY:  start_level(); break;
             case PAUSE_LEVELS: return STATE_SELECT;

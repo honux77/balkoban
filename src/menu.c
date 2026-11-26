@@ -98,8 +98,8 @@ u8 password_run(void) {
 
     cls();
     print_center(7, "ENTER PASSWORD", true);
-    print_center(18, "UP/DOWN:LETTER  SPACE:OK", false);
-    print_center(19, "ESC:BACK", false);
+    print_center(18, "UP/DOWN:LETTER  A/SPACE:OK", false);
+    print_center(19, "B/ESC:BACK", false);
 
     while (1) {
         if (redraw) {
@@ -196,7 +196,7 @@ static void select_draw_chapter(void) {
         print(10, 21, "PASSWORD");
         print_hi(19, 21, pw);
     }
-    print_center(23, "SPACE:PLAY  ESC:TITLE", false);
+    print_center(23, "A/SPACE:PLAY  B/ESC:TITLE", false);
 }
 
 static u8 first_uncleared(void) {
@@ -274,8 +274,8 @@ u8 music_test_run(void) {
     cls();
     music_stop();
     print_center(2, "MUSIC TEST", true);
-    print_center(21, "UP/DOWN:SELECT  SPACE:PLAY", false);
-    print_center(22, "BS:STOP  ESC:BACK", false);
+    print_center(21, "A/SPACE:PLAY/STOP", false);
+    print_center(22, "B/ESC:BACK", false);
     sprite_player(MT_X * 8 - 24, MT_Y * 8 - 4, DIR_DOWN, 1);
 
     while (1) {
@@ -306,9 +306,13 @@ u8 music_test_run(void) {
 
         if ((g_pressed & BTN_UP) && sel > 0)              { sel--; redraw = true; }
         if ((g_pressed & BTN_DOWN) && sel < SONG_COUNT - 1) { sel++; redraw = true; }
-        if (g_pressed & BTN_OK)   { music_play(sel); playing = sel; redraw = true; }
-        if (g_pressed & BTN_UNDO) { music_stop(); playing = 0xFF; redraw = true; }
-        if (g_pressed & BTN_MENU) {
+        if (g_pressed & BTN_A) {                       // A toggles play / stop
+            if (playing == sel) { music_stop(); playing = 0xFF; }
+            else                { music_play(sel); playing = sel; }
+            redraw = true;
+        }
+        if (g_pressed & BTN_BS) { music_stop(); playing = 0xFF; redraw = true; }
+        if (g_pressed & BTN_B) {
             music_play(SONG_TITLE);
             return STATE_TITLE;
         }

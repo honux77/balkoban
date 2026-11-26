@@ -207,7 +207,7 @@ static const c8 s_note0[] = "WALK INTO A BOX TO PUSH IT";
 static const c8 s_note1[] = "GET BEHIND A BOX TO TURN IT";
 static const c8 s_note2[] = "A BOX ON A WALL STAYS THERE";
 static const c8 s_note3[] = "BOXES CAN'T PUSH BOXES";
-static const c8 s_note4[] = "WRONG PUSH? PRESS BS TO UNDO";
+static const c8 s_note4[] = "WRONG PUSH? A OR SPACE: UNDO";
 const c8* const g_level_note[LEVEL_COUNT] = {
     s_note0, s_note1, s_note2, s_note3, s_note4, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0,
