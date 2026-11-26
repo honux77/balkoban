@@ -27,7 +27,7 @@ TILES = [
     ('BOX',      (4, 0)),
     ('GOAL',     (1, 3)),
     ('BOX_GOAL', (4, 0), 'lime'),   # same crate recoloured lime: unlike crate, goal button and grass
-    ('FLOOR',    (1, 0)),
+    ('FLOOR',    (1, 0), 'grass'),  # contrast boosted + colours pinned in the palette
     ('WALL_TOP', (0, 2)),   # wall with another wall below
 ]
 
@@ -59,15 +59,33 @@ def pixels(img):
         row = []
         for x in range(16):
             p = img.getpixel((x, y))
-            row.append(q3(p[:3]) if p[3] >= 128 else None)
+            c = q3(p[:3])
+            if max(c) <= 1:
+                c = (0, 0, 0)   # near-black outlines: use black, free a palette slot
+            row.append(c if p[3] >= 128 else None)
         out.append(row)
     return out
 
-def build_palette(weighted):
-    """Greedy merge of 3-bit colours down to the free palette slots."""
-    free = [i for i in range(2, 16) if i not in FIXED]
+# Grass shades after the 'grass' transform, in 3-bit RGB. The source greens
+# are only one 3-bit step apart, so they would merge into one flat colour;
+# these are pushed apart and reserved so the floor keeps its texture.
+GRASS = [(1, 3, 1), (2, 4, 1), (4, 5, 1)]   # shadow, base, highlight
+
+def grass_shade(c):
+    """Map a source grass pixel (3-bit) to one of the GRASS shades by brightness."""
+    lum = c[0] + c[1] + c[2]
+    return GRASS[0] if lum <= 6 else GRASS[2] if lum >= 8 else GRASS[1]
+
+def build_palette(weighted, pinned=()):
+    """Greedy merge of 3-bit colours down to the free palette slots.
+    'pinned' colours always get their own slot."""
+    fixed = dict(FIXED)
+    free_slots = [i for i in range(2, 16) if i not in FIXED]
+    for c in pinned:
+        fixed[free_slots.pop()] = c
+    free = free_slots
     clusters = [[c, w] for c, w in weighted.items()
-                if all(dist(c, f) > 0 for f in FIXED.values())]
+                if all(dist(c, f) > 0 for f in fixed.values())]
     # absorb colours that already match a fixed entry
     while len(clusters) > len(free):
         best = None
@@ -84,7 +102,7 @@ def build_palette(weighted):
         clusters[j] = [m, w]
         del clusters[i]
     pal = [(0, 0, 0)] * 16
-    for i, c in FIXED.items():
+    for i, c in fixed.items():
         pal[i] = c
     clusters.sort(key=lambda cw: sum(cw[0]))
     for slot, (c, _) in zip(free, clusters):
@@ -189,6 +207,9 @@ def main():
         if not rc:
             return [[(0, 0, 0)] * 16 for _ in range(16)]
         img = crop16(ts, *rc)
+        if 'grass' in entry[2:]:
+            px = pixels(img)
+            return [[grass_shade(c) if c else c for c in row] for row in px]
         if 'lime' in entry[2:]:
             img = img.copy()
             for y in range(16):
@@ -209,7 +230,8 @@ def main():
         for px in frames:
             for row in px:
                 weighted.update({c: 4 for c in row if c})   # sprites matter more
-    pal = build_palette(weighted)
+    GOAL_HILITE = (7, 5, 2)   # ring highlight of the goal button
+    pal = build_palette(weighted, pinned=GRASS + [GOAL_HILITE])
 
     tiles = [convert_tile(pal, px) for px in tile_px]
     sprites = [[convert_sprite(pal, px) for px in frames] for frames in spr_px]

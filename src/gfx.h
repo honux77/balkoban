@@ -10,9 +10,9 @@
 // Palette indices for UI text
 #define COL_BLACK        1
 #define COL_WHITE        15
-#define COL_YELLOW       12
-#define COL_ORANGE       9
-#define COL_GRAY         13
+#define COL_YELLOW       11
+#define COL_ORANGE       6
+#define COL_GRAY         9
 
 // MSX2 palette, 16 entries x [0RRR0BBB, 00000GGG]
 extern const u8 g_palette[32];
