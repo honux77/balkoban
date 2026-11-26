@@ -10,7 +10,7 @@
 ProjName = "balkoban";
 
 // Source files (relative to project root)
-ProjModules = [ "src/main" ];
+ProjModules = [ "src/main", "src/video", "src/ctrl", "src/progress", "src/menu", "src/play", "src/levels", "src/gfx" ];
 
 // Add src/ to include path so #include "levels.h" works from src/main.c
 AddOpt = `-I${ProjDir}src`;

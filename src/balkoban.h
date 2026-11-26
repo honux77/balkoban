@@ -1,0 +1,136 @@
+// balkoban - shared declarations
+//
+// NOTE: the MSXgl ROM startup does not clear RAM. Static/global variables
+// start with garbage, so every module must initialise its own state.
+#pragma once
+
+#include "msxgl.h"
+#include "levels.h"
+#include "gfx.h"
+
+//=============================================================================
+// SCREEN LAYOUT / VRAM (SCREEN 4 = GRAPHIC3)
+//=============================================================================
+
+#define SCR_W         32
+#define SCR_H         24
+#define STATUS_ROW    (SCR_H - 2)   // two text rows at the bottom while playing
+
+#define VRAM_NT       0x1800u   // name table (32x24)
+#define VRAM_CT0      0x2000u   // colour table bank 0 (banks at +0x800)
+#define VRAM_SAT      0x1E00u   // sprite attribute table
+#define VRAM_SCT      0x1C00u   // sprite colour table (SAT - 0x200)
+#define VRAM_SPT      0x3800u   // sprite pattern table
+
+// Pattern index layout (identical in all three banks)
+//   0..27    game tiles, tile t = t*4 + quadrant (TL,TR,BL,BR)
+//   32..95   font, ASCII 32..95, white
+//   160..223 font, ASCII 32..95, yellow  (ASCII + 128)
+//   224..255 double-size title letters
+#define PAT_BLANK     0         // TILE_EMPTY quadrant = solid black
+#define PAT_HILITE    128       // add to ASCII for yellow text
+#define PAT_BIG       224
+
+//=============================================================================
+// MAP CELLS (must match tools/map2c.py and TILES order in tools/gfx2msx.py)
+//=============================================================================
+
+#define TILE_EMPTY    0
+#define TILE_WALL     1
+#define TILE_BOX      2
+#define TILE_GOAL     3
+#define TILE_BOX_GOAL 4
+#define TILE_FLOOR    5
+#define TILE_WALL_TOP 6
+
+#define MAX_W         16
+#define MAX_H         11
+
+// Player sprite directions (sprite sheet order)
+#define DIR_RIGHT     0
+#define DIR_LEFT      1
+#define DIR_UP        2
+#define DIR_DOWN      3
+
+//=============================================================================
+// video.c
+//=============================================================================
+
+void video_init(void);
+void cls(void);
+void put_char(u8 x, u8 y, u8 pat);
+void print(u8 x, u8 y, const c8* str);          // white
+void print_hi(u8 x, u8 y, const c8* str);       // yellow
+void print_center(u8 y, const c8* str, bool hi);
+void print_num(u8 x, u8 y, u16 val, u8 digits, bool hi);
+void clear_row(u8 y);
+void put_metatile(u8 x, u8 y, u8 tile);          // x,y in 8x8 char cells
+void print_big(u8 x, u8 y, const c8* str);       // 2x2 char letters (title)
+void sprite_player(u8 x, u8 y, u8 dir, u8 frame); // x,y in pixels
+void sprite_hide(void);
+
+//=============================================================================
+// ctrl.c - input
+//=============================================================================
+
+#define BTN_UP     0x01
+#define BTN_DOWN   0x02
+#define BTN_LEFT   0x04
+#define BTN_RIGHT  0x08
+#define BTN_OK     0x10   // Space / Return / trigger A
+#define BTN_UNDO   0x20   // BS / trigger B          (in menus: back)
+#define BTN_MENU   0x40   // Esc                     (in menus: back)
+#define BTN_RESET  0x80   // F1
+#define BTN_DIRS   0x0F
+#define BTN_BACK   (BTN_UNDO | BTN_MENU)
+
+extern u8 g_held;      // buttons down this frame
+extern u8 g_pressed;   // buttons that went down this frame
+
+void ctrl_init(void);
+void ctrl_update(void);          // call once per frame
+u8   ctrl_dir_repeat(void);      // direction with auto-repeat (play field)
+void ctrl_wait_release(void);
+
+//=============================================================================
+// sound (play.c)
+//=============================================================================
+
+void sound_init(void);
+void sound_play(u16 period, u8 vol, u8 dur);
+void sound_update(void);
+#define SFX_CURSOR()  sound_play(100, 8, 2)
+#define SFX_OK()      sound_play(60, 12, 6)
+#define SFX_BUMP()    sound_play(400, 8, 4)
+
+//=============================================================================
+// progress.c - cleared levels, unlocked chapters
+//=============================================================================
+
+extern u8 g_unlocked;   // number of chapters open (>= 1)
+
+void progress_init(void);
+bool progress_is_cleared(u8 level);
+void progress_set_cleared(u8 level);
+u8   progress_chapter_cleared(u8 chapter);
+bool progress_try_unlock(u8 chapter);   // true if chapter+1 became open now
+i8   progress_find_password(const u8* pw);  // chapter index or -1
+
+//=============================================================================
+// Screens
+//=============================================================================
+
+enum {
+    STATE_TITLE,
+    STATE_PASSWORD,
+    STATE_SELECT,
+    STATE_PLAY,
+};
+
+extern u8 g_cur_chapter;
+extern u8 g_cur_level;   // global level index
+
+u8 title_run(void);      // menu.c - each returns the next state
+u8 password_run(void);
+u8 select_run(void);
+u8 play_run(void);       // play.c

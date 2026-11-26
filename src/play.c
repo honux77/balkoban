@@ -1,0 +1,368 @@
+// balkoban - play field: level load, moves, undo, pause menu, clear sequence
+#include "balkoban.h"
+#include "psg.h"
+
+#define UNDO_MAX      250
+#define IDLE_FRAMES   10    // walk pose -> standing pose
+
+typedef struct {
+    u8 px, py;    // player position before move
+    i8 bx, by;    // box position before push (-1 = no push)
+    i8 bc_delta;  // change to s_boxes this move
+} UndoEntry;
+
+static u8  s_map[MAX_H][MAX_W];
+static u8  s_map_w, s_map_h;
+static u8  s_off_x, s_off_y;   // map origin in 8x8 char cells
+static u8  s_px, s_py;
+static u8  s_boxes;            // boxes not on a goal
+static u16 s_moves;
+static UndoEntry s_undo[UNDO_MAX];
+static u8  s_undo_count;
+
+static u8  s_dir;              // DIR_xxx
+static u8  s_frame;            // 0..2 (1 = standing)
+static u8  s_step;             // alternates walk frame 0/2
+static u8  s_idle;
+
+static u8  s_sound_timer;
+
+//=============================================================================
+// SOUND
+//=============================================================================
+
+void sound_init(void) {
+    PSG_SetMixer(0x3E);   // channel A tone only
+    PSG_SetVolume(0, 0);
+    s_sound_timer = 0;
+}
+
+void sound_play(u16 period, u8 vol, u8 dur) {
+    PSG_SetTone(0, period);
+    PSG_SetVolume(0, vol);
+    s_sound_timer = dur;
+}
+
+void sound_update(void) {
+    if (s_sound_timer && !--s_sound_timer)
+        PSG_SetVolume(0, 0);
+}
+
+static void wait_frames(u8 n) {
+    while (n--) {
+        sound_update();
+        Halt();
+    }
+}
+
+//=============================================================================
+// LEVEL / DISPLAY
+//=============================================================================
+
+static void load_level(u8 idx) {
+    const u8* src = g_level_data + g_level_offsets[idx];
+    u8 x, y, val = 0;
+    bool hi = false;
+
+    s_map_w = *src++;
+    s_map_h = *src++;
+    s_px    = *src++;
+    s_py    = *src++;
+    s_boxes = *src++;
+    s_off_x = (u8)(SCR_W - s_map_w * 2) >> 1;
+    s_off_y = (u8)(STATUS_ROW - s_map_h * 2) >> 1;
+    s_moves = 0;
+    s_undo_count = 0;
+    s_dir   = DIR_DOWN;
+    s_frame = 1;
+    s_step  = 0;
+    s_idle  = 0;
+
+    // Cells are one continuous nibble stream (low nibble first) that does
+    // NOT restart at row boundaries, so odd-width rows share a byte.
+    for (y = 0; y < s_map_h; y++) {
+        for (x = 0; x < s_map_w; x++) {
+            if (hi) {
+                s_map[y][x] = val >> 4;
+            } else {
+                val = *src++;
+                s_map[y][x] = val & 0x0F;
+            }
+            hi = !hi;
+        }
+    }
+}
+
+static void draw_cell(u8 cx, u8 cy) {
+    put_metatile(s_off_x + cx * 2, s_off_y + cy * 2, s_map[cy][cx]);
+}
+
+static void draw_player(void) {
+    sprite_player((u8)((s_off_x + s_px * 2) << 3), (u8)((s_off_y + s_py * 2) << 3),
+                  s_dir, s_frame);
+}
+
+static void draw_moves(void) {
+    print_num(20, STATUS_ROW, s_moves, 5, false);
+}
+
+static void draw_status(void) {
+    clear_row(STATUS_ROW);
+    clear_row(STATUS_ROW + 1);
+    print_hi(1, STATUS_ROW, "STAGE");
+    print_num(7, STATUS_ROW, (u16)g_cur_chapter + 1, 2, true);
+    put_char(9, STATUS_ROW, (u8)('-' + PAT_HILITE));
+    print_num(10, STATUS_ROW, (u16)(g_cur_level - g_chapter_start[g_cur_chapter] + 1), 2, true);
+    print(14, STATUS_ROW, "MOVES");
+    draw_moves();
+    if (progress_is_cleared(g_cur_level))
+        put_char(27, STATUS_ROW, (u8)('*' + PAT_HILITE));   // already cleared
+    print(1, STATUS_ROW + 1, "BS:UNDO  F1:RETRY  ESC:MENU");
+}
+
+static void start_level(void) {
+    u8 x, y;
+    load_level(g_cur_level);
+    cls();
+    for (y = 0; y < s_map_h; y++)
+        for (x = 0; x < s_map_w; x++)
+            draw_cell(x, y);
+    draw_status();
+    draw_player();
+}
+
+//=============================================================================
+// MOVES
+//=============================================================================
+
+static void push_undo(i8 bx, i8 by, i8 bc_delta) {
+    UndoEntry* e;
+    if (s_undo_count >= UNDO_MAX) {   // drop the oldest entry
+        u8 i;
+        for (i = 1; i < UNDO_MAX; i++) s_undo[i - 1] = s_undo[i];
+        s_undo_count--;
+    }
+    e = &s_undo[s_undo_count++];
+    e->px = s_px; e->py = s_py;
+    e->bx = bx;   e->by = by;
+    e->bc_delta = bc_delta;
+}
+
+static bool try_move(i8 dx, i8 dy) {
+    i8 nx = (i8)s_px + dx, ny = (i8)s_py + dy;
+    i8 bx, by, bc_delta = 0;
+    u8 dest, bdest;
+
+    if (nx < 0 || nx >= (i8)s_map_w || ny < 0 || ny >= (i8)s_map_h)
+        return false;
+    dest = s_map[ny][nx];
+
+    if (dest == TILE_FLOOR || dest == TILE_GOAL) {
+        push_undo(-1, -1, 0);
+        s_px = (u8)nx; s_py = (u8)ny;
+        s_moves++;
+        sound_play(80, 6, 3);
+        return true;
+    }
+    if (dest != TILE_BOX && dest != TILE_BOX_GOAL)
+        return false;   // wall / outside
+
+    bx = nx + dx; by = ny + dy;
+    if (bx < 0 || bx >= (i8)s_map_w || by < 0 || by >= (i8)s_map_h)
+        return false;
+    bdest = s_map[by][bx];
+    if (bdest != TILE_FLOOR && bdest != TILE_GOAL)
+        return false;
+
+    if (dest == TILE_BOX_GOAL) bc_delta++;   // box leaves a goal
+    if (bdest == TILE_GOAL)    bc_delta--;   // box reaches a goal
+    push_undo(nx, ny, bc_delta);
+
+    s_map[ny][nx] = (dest == TILE_BOX_GOAL) ? TILE_GOAL : TILE_FLOOR;
+    s_map[by][bx] = (bdest == TILE_GOAL) ? TILE_BOX_GOAL : TILE_BOX;
+    draw_cell((u8)nx, (u8)ny);
+    draw_cell((u8)bx, (u8)by);
+
+    s_boxes = (u8)((i8)s_boxes + bc_delta);
+    s_px = (u8)nx; s_py = (u8)ny;
+    s_moves++;
+    if (bdest == TILE_GOAL) sound_play(40, 15, 10);
+    else                    sound_play(200, 10, 5);
+    return true;
+}
+
+static void undo_move(void) {
+    UndoEntry* e;
+    if (!s_undo_count) { SFX_BUMP(); return; }
+    e = &s_undo[--s_undo_count];
+
+    if (e->bx >= 0) {
+        u8 bx2 = (u8)(e->bx + ((i8)s_px - (i8)e->px));   // where the box is now
+        u8 by2 = (u8)(e->by + ((i8)s_py - (i8)e->py));
+        s_map[e->by][e->bx] = (s_map[e->by][e->bx] == TILE_GOAL) ? TILE_BOX_GOAL : TILE_BOX;
+        s_map[by2][bx2]     = (s_map[by2][bx2] == TILE_BOX_GOAL) ? TILE_GOAL : TILE_FLOOR;
+        draw_cell((u8)e->bx, (u8)e->by);
+        draw_cell(bx2, by2);
+        s_boxes = (u8)((i8)s_boxes - e->bc_delta);
+    }
+    s_px = e->px; s_py = e->py;
+    if (s_moves) s_moves--;
+    sound_play(120, 5, 3);
+}
+
+//=============================================================================
+// PAUSE MENU (drawn over the status rows)
+//=============================================================================
+
+enum { PAUSE_CONTINUE, PAUSE_RETRY, PAUSE_LEVELS, PAUSE_COUNT };
+static const c8* const s_pause_items[PAUSE_COUNT] = { "CONTINUE", "RETRY", "LEVELS" };
+static const u8 s_pause_x[PAUSE_COUNT] = { 3, 14, 22 };
+
+static u8 pause_menu(void) {
+    u8 sel = PAUSE_CONTINUE, i;
+    bool redraw = true;
+    ctrl_wait_release();
+    clear_row(STATUS_ROW);
+    clear_row(STATUS_ROW + 1);
+    while (1) {
+        if (redraw) {
+            for (i = 0; i < PAUSE_COUNT; i++) {
+                put_char(s_pause_x[i] - 1, STATUS_ROW, i == sel ? (u8)('>' + PAT_HILITE) : ' ');
+                if (i == sel) print_hi(s_pause_x[i], STATUS_ROW, s_pause_items[i]);
+                else          print(s_pause_x[i], STATUS_ROW, s_pause_items[i]);
+            }
+            redraw = false;
+        }
+        Halt();
+        sound_update();
+        ctrl_update();
+        if ((g_pressed & BTN_LEFT) && sel > 0)               { sel--; redraw = true; SFX_CURSOR(); }
+        if ((g_pressed & BTN_RIGHT) && sel < PAUSE_COUNT - 1) { sel++; redraw = true; SFX_CURSOR(); }
+        if (g_pressed & BTN_OK)   { SFX_OK(); break; }
+        if (g_pressed & BTN_BACK) { sel = PAUSE_CONTINUE; break; }
+    }
+    ctrl_wait_release();
+    draw_status();
+    return sel;
+}
+
+//=============================================================================
+// CLEAR SEQUENCE
+//=============================================================================
+
+static void jingle(void) {
+    u16 p;
+    for (p = 200; p >= 20; p -= 10) {   // ascending sweep
+        PSG_SetTone(0, p);
+        PSG_SetVolume(0, 14);
+        Halt(); Halt();
+    }
+    PSG_SetVolume(0, 0);
+}
+
+// Next uncleared level in this chapter after the current one; 0xFF if none
+static u8 next_uncleared(void) {
+    u8 start = g_chapter_start[g_cur_chapter];
+    u8 size  = g_chapter_size[g_cur_chapter];
+    u8 i, idx = g_cur_level - start;
+    for (i = 1; i < size; i++) {
+        u8 lv = start + (u8)((idx + i) % size);
+        if (!progress_is_cleared(lv)) return lv;
+    }
+    return 0xFF;
+}
+
+// Returns true to keep playing (next level loaded), false to go to the menu
+static bool level_cleared(void) {
+    u8 next;
+    wait_frames(30);
+    progress_set_cleared(g_cur_level);
+
+    clear_row(STATUS_ROW);
+    clear_row(STATUS_ROW + 1);
+    print_center(STATUS_ROW, "STAGE CLEAR!", true);
+    jingle();
+
+    if (progress_try_unlock(g_cur_chapter)) {
+        u8 pw[5], i;
+        for (i = 0; i < 4; i++) pw[i] = g_chapter_pw[g_cur_chapter + 1][i];
+        pw[4] = 0;
+        clear_row(STATUS_ROW);
+        print(2, STATUS_ROW, "CHAPTER");
+        print_num(10, STATUS_ROW, (u16)g_cur_chapter + 2, 2, false);
+        print(13, STATUS_ROW, "OPEN!  PW");
+        print_hi(23, STATUS_ROW, (const c8*)pw);
+        print_center(STATUS_ROW + 1, "PUSH SPACE", false);
+        ctrl_wait_release();
+        do { Halt(); ctrl_update(); } while (!(g_pressed & BTN_OK));
+        ctrl_wait_release();
+        return false;   // back to level select to show the new chapter
+    }
+    wait_frames(40);
+
+    next = next_uncleared();
+    if (next == 0xFF) return false;   // chapter done
+    g_cur_level = next;
+    start_level();
+    return true;
+}
+
+//=============================================================================
+// MAIN LOOP
+//=============================================================================
+
+u8 play_run(void) {
+    start_level();
+    ctrl_wait_release();
+
+    while (1) {
+        u8 dir;
+        Halt();
+        sound_update();
+        ctrl_update();
+
+        dir = ctrl_dir_repeat();
+        if (dir) {
+            i8 dx = 0, dy = 0;
+            if (dir & BTN_RIGHT)     { dx =  1; s_dir = DIR_RIGHT; }
+            else if (dir & BTN_LEFT) { dx = -1; s_dir = DIR_LEFT; }
+            else if (dir & BTN_UP)   { dy = -1; s_dir = DIR_UP; }
+            else                     { dy =  1; s_dir = DIR_DOWN; }
+
+            if (try_move(dx, dy)) {
+                s_step ^= 2;
+                s_frame = s_step;   // walk pose 0 / 2
+                s_idle  = IDLE_FRAMES;
+                draw_player();
+                draw_moves();
+                if (!s_boxes) {
+                    if (!level_cleared()) return STATE_SELECT;
+                    continue;
+                }
+            } else {
+                draw_player();   // turn to face the wall/box anyway
+            }
+        }
+
+        if (s_idle && !--s_idle) {
+            s_frame = 1;
+            draw_player();
+        }
+
+        if (g_pressed & BTN_UNDO) {
+            undo_move();
+            draw_player();
+            draw_moves();
+        }
+        if (g_pressed & BTN_RESET) {
+            start_level();
+        }
+        if (g_pressed & (BTN_MENU | BTN_OK)) {
+            switch (pause_menu()) {
+            case PAUSE_RETRY:  start_level(); break;
+            case PAUSE_LEVELS: return STATE_SELECT;
+            default: break;
+            }
+        }
+    }
+}

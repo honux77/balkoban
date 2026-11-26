@@ -7,3 +7,4 @@ out/
 *.sym
 .DS_Store
 tools/.venv/
+__pycache__/

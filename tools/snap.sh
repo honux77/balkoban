@@ -1,6 +1,6 @@
 #!/bin/bash
 # snap.sh - boot the ROM in openMSX (C-BIOS MSX2), optionally type keys, save a screenshot.
-# Usage: tools/snap.sh out.png [seconds] [keys...]
+# Usage: [SNAP_AFTER=sec] tools/snap.sh out.png [seconds] [keys...]
 #   keys: openMSX keymatrix names via 'type' are unreliable for arrows, so use
 #         RIGHT LEFT UP DOWN SPACE ESC (each pressed for 4 frames).
 set -e
@@ -20,7 +20,7 @@ TCL="$(mktemp -t balkoban_snap).tcl"
     echo "after time $t { keymatrixup $r [expr {1<<$b}] }"
     t=$(echo "$t + 0.12" | bc)
   done
-  t=$(echo "$t + 1.5" | bc)
+  t=$(echo "$t + ${SNAP_AFTER:-1.5}" | bc)
   echo "after time $t { screenshot -raw $OUT; exit }"
 } > "$TCL"
 "$OPENMSX" -machine C-BIOS_MSX2 -cart "$ROOT/out/balkoban.rom" -script "$TCL" >/dev/null 2>&1 &
