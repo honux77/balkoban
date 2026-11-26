@@ -5,7 +5,14 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-MSXGL="$HOME/HobbyProjects/MSXgl"
+MSXGL="${MSXGL:-$HOME/Hobby/MSXgl}"
+
+# 'run' is handled here (openMSX launch), not passed to the MSXgl build tool
+RUN=0
+ARGS=()
+for a in "$@"; do
+    if [ "$a" = "run" ]; then RUN=1; else ARGS+=("$a"); fi
+done
 
 # Step 1: generate level data
 echo "=== Generating level data ==="
@@ -14,13 +21,20 @@ python3 "$SCRIPT_DIR/tools/map2c.py" \
     "$SCRIPT_DIR/maps/2 First steps - Advanced.txt" \
     -o "$SCRIPT_DIR/src/levels.h"
 
+# Step 1b: convert PNG graphics (needs Pillow in tools/.venv; gfx.h is committed)
+VENV_PY="$SCRIPT_DIR/tools/.venv/bin/python3"
+if [ -x "$VENV_PY" ]; then
+    echo "=== Generating graphics data ==="
+    "$VENV_PY" "$SCRIPT_DIR/tools/gfx2msx.py" -o "$SCRIPT_DIR/src/gfx.h"
+fi
+
 # Step 2: compile & link via MSXgl
 echo "=== Building ROM ==="
 cd "$SCRIPT_DIR"
 if type -P node; then
-    node "$MSXGL/engine/script/js/build.js" projname=balkoban "$@"
+    node "$MSXGL/engine/script/js/build.js" projname=balkoban ${ARGS[@]+"${ARGS[@]}"}
 else
-    "$MSXGL/tools/build/Node/node" "$MSXGL/engine/script/js/build.js" projname=balkoban "$@"
+    "$MSXGL/tools/build/Node/node" "$MSXGL/engine/script/js/build.js" projname=balkoban ${ARGS[@]+"${ARGS[@]}"}
 fi
 
 # Step 3: convert IHX → ROM (MSXhex is Linux-only, use Python instead)
@@ -36,7 +50,7 @@ else
 fi
 
 # Optional: launch openMSX (pass 'run' as argument)
-if [ "$1" = "run" ]; then
+if [ "$RUN" = 1 ]; then
     echo "=== Launching openMSX ==="
     /Applications/openMSX.app/Contents/MacOS/openmsx -machine MSX2 -cart "$ROM" &
 fi

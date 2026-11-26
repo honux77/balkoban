@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""
+gfx2msx.py - PNG assets -> MSX2 SCREEN 4 (GRAPHIC3) data (src/gfx.h)
+
+  * Builds a 16-colour MSX2 palette (3 bits per channel) from the selected
+    tiles and player frames.
+  * Converts 16x16 tiles to 4 8x8 patterns each, honouring the GRAPHIC3
+    rule of 2 colours per 8-pixel line.
+  * Converts 16x16 player frames to 3 overlaid mode-2 sprites
+    (outline + up to 2 fill colours per line).
+
+Usage: tools/.venv/bin/python3 tools/gfx2msx.py [-o src/gfx.h] [--preview out.png]
+"""
+import os, sys, argparse
+from collections import Counter
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TILESET = os.path.join(ROOT, 'tiles', 'Sokoban - Free TIleset', 'tileset.png')
+CHARSET = os.path.join(ROOT, 'tiles', '16x16-RPG-characters', 'sprites', 'old-style', '01-generic.png')
+
+# Game tile id -> (row, col) in tileset, or None for solid black.
+# Order must match TILE_xxx in main.c.
+TILES = [
+    ('EMPTY',    None),
+    ('WALL',     (0, 0)),   # wall with front face (nothing solid below)
+    ('BOX',      (4, 0)),
+    ('GOAL',     (1, 3)),
+    ('BOX_GOAL', (4, 2)),
+    ('FLOOR',    (1, 0)),
+    ('WALL_TOP', (0, 2)),   # wall with another wall below
+]
+
+# Player: character block 0 of the sheet. Sheet rows = down, left, right, up
+# (3 walk frames per row). Game dir order: 0=right 1=left 2=up 3=down.
+CHAR_COL0 = 0
+DIR_ROWS = [2, 1, 3, 0]
+FRAMES = 3
+
+FIXED = {1: (0, 0, 0), 15: (7, 7, 7)}   # black, white (font)
+
+def q3(rgb):
+    return tuple(min(7, (c * 7 + 127) // 255) for c in rgb)
+
+def to_rgb(c3):
+    return tuple(v * 255 // 7 for v in c3)
+
+def dist(a, b):
+    # weighted RGB distance in 3-bit space (green most visible)
+    return 3 * (a[0] - b[0]) ** 2 + 4 * (a[1] - b[1]) ** 2 + 2 * (a[2] - b[2]) ** 2
+
+def crop16(im, r, c):
+    return im.crop((c * 16, r * 16, c * 16 + 16, r * 16 + 16))
+
+def pixels(img):
+    """16x16 list of 3-bit colours or None for transparent."""
+    out = []
+    for y in range(16):
+        row = []
+        for x in range(16):
+            p = img.getpixel((x, y))
+            row.append(q3(p[:3]) if p[3] >= 128 else None)
+        out.append(row)
+    return out
+
+def build_palette(weighted):
+    """Greedy merge of 3-bit colours down to the free palette slots."""
+    free = [i for i in range(2, 16) if i not in FIXED]
+    clusters = [[c, w] for c, w in weighted.items()
+                if all(dist(c, f) > 0 for f in FIXED.values())]
+    # absorb colours that already match a fixed entry
+    while len(clusters) > len(free):
+        best = None
+        for i in range(len(clusters)):
+            for j in range(i + 1, len(clusters)):
+                (a, wa), (b, wb) = clusters[i], clusters[j]
+                cost = dist(a, b) * min(wa, wb)
+                if best is None or cost < best[0]:
+                    best = (cost, i, j)
+        _, i, j = best
+        (a, wa), (b, wb) = clusters[i], clusters[j]
+        w = wa + wb
+        m = tuple(round((a[k] * wa + b[k] * wb) / w) for k in range(3))
+        clusters[j] = [m, w]
+        del clusters[i]
+    pal = [(0, 0, 0)] * 16
+    for i, c in FIXED.items():
+        pal[i] = c
+    clusters.sort(key=lambda cw: sum(cw[0]))
+    for slot, (c, _) in zip(free, clusters):
+        pal[slot] = c
+    return pal
+
+def nearest(pal, c, allowed=range(1, 16)):
+    return min(allowed, key=lambda i: dist(pal[i], c))
+
+def convert_tile(pal, px):
+    """Return (patterns[4][8], colors[4][8]) quadrant order TL, TR, BL, BR."""
+    pats, cols = [], []
+    for qy, qx in ((0, 0), (0, 8), (8, 0), (8, 8)):
+        pq, cq = [], []
+        for y in range(8):
+            seg = [px[qy + y][qx + x] or (0, 0, 0) for x in range(8)]
+            best = None
+            for fg in range(1, 16):
+                for bg in range(fg, 16):
+                    err = sum(min(dist(pal[fg], c), dist(pal[bg], c)) for c in seg)
+                    if best is None or err < best[0]:
+                        best = (err, fg, bg)
+            _, fg, bg = best
+            bits = 0
+            for x, c in enumerate(seg):
+                if dist(pal[fg], c) < dist(pal[bg], c):
+                    bits |= 0x80 >> x
+            if bits == 0:
+                fg = bg          # keep colour byte tidy
+            pq.append(bits)
+            cq.append((fg << 4) | bg)
+        pats.append(pq)
+        cols.append(cq)
+    return pats, cols
+
+def convert_sprite(pal, px):
+    """3 layers: [pattern 32 bytes (TL,BL,TR,BR), colours 16 bytes] each."""
+    idx = [[None if c is None else nearest(pal, c) for c in row] for row in px]
+    layers = [[[0] * 16, [0] * 16] for _ in range(3)]   # [rows bits(16b), color]
+    for y in range(16):
+        row = idx[y]
+        dark = [i for i in row if i is not None and sum(pal[i]) <= 3]
+        rest = Counter(i for i in row if i is not None and sum(pal[i]) > 3)
+        top = [i for i, _ in rest.most_common(2)]
+        line_cols = [1] + top              # layer0 = outline (black)
+        for l, c in enumerate(line_cols):
+            layers[l][1][y] = c
+        for x, i in enumerate(row):
+            if i is None:
+                continue
+            if sum(pal[i]) <= 3:
+                l = 0
+            else:
+                l = min(range(len(line_cols)),
+                        key=lambda k: dist(pal[line_cols[k]], pal[i]) if k else 10 ** 6)
+            layers[l][0][y] |= 0x8000 >> x
+    out = []
+    for bits, col in layers:
+        pat = ([(b >> 8) & 0xFF for b in bits[:8]] + [(b >> 8) & 0xFF for b in bits[8:]] +
+               [b & 0xFF for b in bits[:8]] + [b & 0xFF for b in bits[8:]])
+        out.append((pat, col))
+    return out
+
+def render_tile(pal, pats, cols):
+    img = Image.new('RGB', (16, 16))
+    for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
+        for y in range(8):
+            fg, bg = cols[q][y] >> 4, cols[q][y] & 15
+            for x in range(8):
+                on = pats[q][y] & (0x80 >> x)
+                img.putpixel((ox + x, oy + y), to_rgb(pal[fg if on else bg]))
+    return img
+
+def render_sprite(pal, layers, bg):
+    img = Image.new('RGB', (16, 16), bg)
+    for pat, col in reversed(layers):
+        for y in range(16):
+            bits = pat[y] << 8 | pat[16 + y]   # left half 0-15, right half 16-31
+            for x in range(16):
+                if bits & (0x8000 >> x) and col[y]:
+                    img.putpixel((x, y), to_rgb(pal[col[y]]))
+    return img
+
+def c_array(name, data, per_line=16, ctype='u8'):
+    lines = [f'const {ctype} {name}[{len(data)}] = {{']
+    for i in range(0, len(data), per_line):
+        lines.append('    ' + ', '.join(f'0x{b:02X}' for b in data[i:i + per_line]) + ',')
+    lines.append('};')
+    return '\n'.join(lines)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('-o', '--output', default=os.path.join(ROOT, 'src', 'gfx.h'))
+    ap.add_argument('--preview')
+    args = ap.parse_args()
+
+    ts = Image.open(TILESET).convert('RGBA')
+    cs = Image.open(CHARSET).convert('RGBA')
+
+    tile_px = [pixels(crop16(ts, *rc)) if rc else [[(0, 0, 0)] * 16 for _ in range(16)]
+               for _, rc in TILES]
+    spr_px = [[pixels(crop16(cs, DIR_ROWS[d], CHAR_COL0 + f)) for f in range(FRAMES)]
+              for d in range(4)]
+
+    weighted = Counter()
+    for px in tile_px:
+        for row in px:
+            weighted.update(c for c in row if c)
+    for frames in spr_px:
+        for px in frames:
+            for row in px:
+                weighted.update({c: 4 for c in row if c})   # sprites matter more
+    pal = build_palette(weighted)
+
+    tiles = [convert_tile(pal, px) for px in tile_px]
+    sprites = [[convert_sprite(pal, px) for px in frames] for frames in spr_px]
+
+    pal_bytes = []
+    for r, g, b in pal:
+        pal_bytes += [(r << 4) | b, g]
+    tile_pat = [b for pats, _ in tiles for q in pats for b in q]
+    tile_col = [b for _, cols in tiles for q in cols for b in q]
+    spr_pat, spr_col = [], []
+    for frames in sprites:
+        for layers in frames:
+            for pat, col in layers:
+                spr_pat += pat
+                spr_col += col
+
+    out = ['// Auto-generated by tools/gfx2msx.py - do not edit',
+           '// Tiles: "Sokoban - Free Tileset" by DANI MACCARI',
+           '// Player: "16x16 RPG characters" by @route1rodent (CC BY-SA 3.0)',
+           '#pragma once', '',
+           f'#define GFX_TILE_COUNT   {len(TILES)}',
+           '#define GFX_SPR_LAYERS   3',
+           f'#define GFX_SPR_FRAMES   {FRAMES}', '',
+           '// Palette indices for UI text',
+           '#define COL_BLACK        1',
+           '#define COL_WHITE        15',
+           f'#define COL_YELLOW       {nearest(pal, (7, 6, 1))}',
+           f'#define COL_GRAY         {nearest(pal, (5, 5, 5))}', '',
+           '// MSX2 palette, 16 entries x [0RRR0BBB, 00000GGG]',
+           c_array('g_palette', pal_bytes), '',
+           '// Tile patterns: tile*32 + quadrant(TL,TR,BL,BR)*8 + line',
+           c_array('g_tile_pat', tile_pat), '',
+           c_array('g_tile_col', tile_col), '',
+           '// Sprite patterns: ((dir*FRAMES + frame)*LAYERS + layer)*32',
+           c_array('g_spr_pat', spr_pat), '',
+           '// Sprite line colours: ((dir*FRAMES + frame)*LAYERS + layer)*16',
+           c_array('g_spr_col', spr_col), '']
+    with open(args.output, 'w') as f:
+        f.write('\n'.join(out))
+    print(f'Written {args.output}: palette 32B, tiles {len(tile_pat)}+{len(tile_col)}B, '
+          f'sprites {len(spr_pat)}+{len(spr_col)}B', file=sys.stderr)
+
+    if args.preview:
+        Z = 6
+        W = max(len(TILES), FRAMES * 4) * 18
+        prev = Image.new('RGB', (W, 18 * 4 + 12), (40, 40, 40))
+        for i, px in enumerate(tile_px):
+            src = Image.new('RGB', (16, 16))
+            for y in range(16):
+                for x in range(16):
+                    src.putpixel((x, y), to_rgb(px[y][x] or (0, 0, 0)))
+            prev.paste(src, (i * 18, 0))
+            prev.paste(render_tile(pal, *tiles[i]), (i * 18, 18))
+        for d in range(4):
+            for fr in range(FRAMES):
+                prev.paste(render_sprite(pal, sprites[d][fr], to_rgb((2, 4, 1))),
+                           ((d * FRAMES + fr) * 18, 40))
+        for i, c in enumerate(pal):
+            for y in range(8):
+                for x in range(8):
+                    prev.putpixel((i * 9 + x, 62 + y), to_rgb(c))
+        prev.resize((prev.width * Z, prev.height * Z), Image.NEAREST).save(args.preview)
+
+if __name__ == '__main__':
+    main()
