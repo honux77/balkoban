@@ -12,3 +12,5 @@ __pycache__/
 tools/generated.txt
 # illustration sources (converted data in src/ill is committed)
 story/ill/*.png
+# DANI MACCARI tileset: license forbids redistributing the asset (kept in S3, see tools/assets.sh)
+tiles/Sokoban - Free TIleset/*.png

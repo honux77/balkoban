@@ -62,7 +62,19 @@ tools/.venv/bin/pip install pillow numpy
 ./build.sh run      # 빌드 후 openMSX 실행
 ```
 
-`build.sh`는 레벨, 풀이, 음악, 그래픽, 스토리 데이터를 차례로 만든 뒤 MSXgl로 링크합니다. 가상환경이 없으면 그래픽과 스토리 변환을 건너뛰고, 커밋된 변환 결과로 빌드합니다.
+`build.sh`는 레벨, 풀이, 음악, 그래픽, 스토리 데이터를 차례로 만든 뒤 MSXgl로 링크합니다. 가상환경이나 원본 그림이 없으면 해당 변환을 건너뛰고, 커밋된 변환 결과로 빌드합니다. 그래서 저장소만 받아도 완성된 게임이 빌드됩니다.
+
+### git에 없는 원본 에셋
+
+타일셋 원본(라이선스상 재배포 금지), 일러스트 원본 PNG, 일러스트 생성 프롬프트는 git에 넣지 않습니다. 대신 개발자용 S3 버킷에 저장소와 같은 경로로 보관합니다(`s3://honux/balkoban/<저장소 경로>`, 비공개).
+
+```
+tools/assets.sh pull    # S3 → 작업 폴더
+tools/assets.sh push    # 작업 폴더 → S3 (그림을 새로 그린 뒤)
+tools/assets.sh list
+```
+
+S3 접근 권한이 없어도 빌드는 됩니다. 다만 타일이나 일러스트를 다시 변환할 수는 없습니다.
 
 ## 프로젝트 구조
 
@@ -72,7 +84,7 @@ tools/.venv/bin/pip install pillow numpy
 | `maps/` | 레벨 파일(SokobanYASC 형식)과 챕터 구성 `layout.txt` |
 | `music/` | BGM 악보 (MML) |
 | `story/script.txt` | 한글 대본. 장면, 화자, BGM, 일러스트 지정 |
-| `story/ill/` | 일러스트 원본 PNG 자리. 원본은 git에 넣지 않고, 변환 결과(`src/ill/`)만 커밋합니다. 규격은 `story/ill/README.md` 참고 |
+| `story/ill/` | 일러스트 원본 PNG 자리(git 제외, `tools/assets.sh`). 변환 결과는 `src/ill/`에 커밋됩니다. 규격은 `story/ill/README.md` 참고 |
 | `story/font/` | Galmuri11 글꼴 (대본에 쓰인 글자만 ROM에 들어감) |
 | `tools/` | 변환기와 도구: `map2c.py`, `mml2c.py`, `gfx2msx.py`, `story2c.py`, 풀이기 `solve.py`, 난이도 분석 `analyze.py`, 레벨 편집기 `mapedit.py` |
 

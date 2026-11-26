@@ -30,7 +30,8 @@ python3 "$SCRIPT_DIR/tools/mml2c.py" "$SCRIPT_DIR"/music/*.mml -o "$SCRIPT_DIR/s
 
 # Step 1b: convert PNG graphics (needs Pillow in tools/.venv; gfx.h is committed)
 VENV_PY="$SCRIPT_DIR/tools/.venv/bin/python3"
-if [ -x "$VENV_PY" ]; then
+TILESET="$SCRIPT_DIR/tiles/Sokoban - Free TIleset/tileset.png"   # not in git: tools/assets.sh pull
+if [ -x "$VENV_PY" ] && [ -f "$TILESET" ]; then
     echo "=== Generating graphics data ==="
     "$VENV_PY" "$SCRIPT_DIR/tools/gfx2msx.py" -o "$SCRIPT_DIR/src/gfx.h"
 fi

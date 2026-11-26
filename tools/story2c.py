@@ -273,6 +273,30 @@ def convert_ill(im):
 # Output
 #=============================================================================
 
+def load_ill_cache(bindir):
+    """{name: (data, palette)} from a previous run's src/ill output."""
+    try:
+        names = [l.strip() for l in open(os.path.join(bindir, 'index.txt'))
+                 if l.strip() and not l.startswith('#')]
+        pal = open(os.path.join(bindir, 'palettes.bin'), 'rb').read()
+        blob = b''.join(open(p, 'rb').read() for p in sorted(glob.glob(os.path.join(bindir, 'seg*.bin'))))
+    except OSError:
+        return {}
+    if len(pal) != 32 * len(names) or len(blob) < ILL_BYTES * len(names):
+        return {}
+    return {n: (blob[i * ILL_BYTES:(i + 1) * ILL_BYTES], pal[i * 32:(i + 1) * 32])
+            for i, n in enumerate(names)}
+
+def preview_from(data, palb):
+    from PIL import Image
+    pal = {s: (palb[s * 2] >> 4, palb[s * 2 + 1], palb[s * 2] & 7) for s in range(16)}
+    idx = []
+    for b in data:
+        idx += [b >> 4, b & 15]
+    im = Image.new('RGB', (ILL_W, ILL_H))
+    im.putdata([tuple(v * 255 // 7 for v in pal[c]) for c in idx])
+    return im
+
 def c_bytes(name, data, per_line=24):
     out = [f'const u8 {name}[{len(data)}] = {{']
     for i in range(0, len(data), per_line):
@@ -345,18 +369,25 @@ def main():
         scene_code.append((key, title, code))
 
     # --- illustrations
+    # The PNGs are not in git (see tools/assets.sh). When one is missing, the
+    # data converted earlier (src/ill: index.txt + palettes.bin + segNN.bin)
+    # is reused, so a checkout without the originals still builds the real art.
+    cache = load_ill_cache(os.path.join(args.src, 'ill'))
     ills = []
     for i, name in enumerate(ill_names):
         path = os.path.join(ILL_DIR, name + '.png')
         if os.path.exists(path):
             from PIL import Image
-            im = fit(Image.open(path))
+            data, palb, prev = convert_ill(fit(Image.open(path)))
             src = 'png'
+        elif name in cache:
+            data, palb = cache[name]
+            prev = preview_from(data, palb)
+            src = 'kept (no png)'
         else:
             title = next(s[1] for s in scenes for it in s[2] if it == ('ill', name))
-            im = fit(placeholder(name, title, glyphs_all))
+            data, palb, prev = convert_ill(fit(placeholder(name, title, glyphs_all)))
             src = 'placeholder'
-        data, palb, prev = convert_ill(im)
         ills.append((name, src, data, palb, prev))
         print(f'  ill {i:2d} {name:10s} {src}')
 
@@ -385,6 +416,12 @@ def main():
 
     # --- illustration segments: raw bytes back to back, one .bin + .s per segment
     blob = b''.join(x[2] for x in ills)
+    os.makedirs(os.path.join(args.src, 'ill'), exist_ok=True)
+    with open(os.path.join(args.src, 'ill', 'index.txt'), 'w') as f:
+        f.write('# illustration order in segN.bin / palettes.bin (written by story2c.py)\n')
+        f.write(''.join(x[0] + '\n' for x in ills))
+    with open(os.path.join(args.src, 'ill', 'palettes.bin'), 'wb') as f:
+        f.write(pal_all)
     nseg = (len(blob) + SEG_SIZE - 1) // SEG_SIZE
     last_seg = ILL_SEG0 + nseg - 1
     bindir = os.path.join(args.src, 'ill')

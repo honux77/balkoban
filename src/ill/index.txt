@@ -1,0 +1,17 @@
+# illustration order in segN.bin / palettes.bin (written by story2c.py)
+prologue
+ch01
+ch02
+ch03
+ch04
+ch05
+ch06
+ch07
+ch08
+ch09
+ch10
+ch11
+end1
+end2
+end3
+end4
