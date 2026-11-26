@@ -13,6 +13,18 @@
 #define COL_YELLOW       11
 #define COL_ORANGE       6
 #define COL_GRAY         9
+#define COL_LIME         5   // done-crate body (flashed on clear)
+
+// Floor themes: palette slots of the 3 grass shades, rewritten per chapter
+#define PAL_FLOOR0       14
+#define PAL_FLOOR1       13
+#define PAL_FLOOR2       12
+#define FLOOR_THEMES     6
+extern const u16 g_floor_theme[FLOOR_THEMES][3];   // RGB16 for VDP_SetPaletteEntry
+
+// Crate sprite (3 layers) for sliding boxes
+extern const u8 g_box_spr_pat[96];
+extern const u8 g_box_spr_col[48];
 
 // MSX2 palette, 16 entries x [0RRR0BBB, 00000GGG]
 extern const u8 g_palette[32];

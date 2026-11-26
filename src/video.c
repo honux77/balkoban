@@ -46,6 +46,9 @@ void video_init(void) {
     load_font();
 
     VDP_WriteVRAM_16K(g_spr_pat, VRAM_SPT, sizeof(g_spr_pat));
+    // crate sprite right after the player frames; its colours never change
+    VDP_WriteVRAM_16K(g_box_spr_pat, VRAM_SPT + sizeof(g_spr_pat), sizeof(g_box_spr_pat));
+    VDP_WriteVRAM_16K(g_box_spr_col, VRAM_SCT + GFX_SPR_LAYERS * 16, sizeof(g_box_spr_col));
     for (i = 0; i < 32; i++)
         VPOKE(VRAM_SAT + (u16)i * 4, 0xD8);   // 216 = end of sprite list
     s_spr_shown = 0xFF;
@@ -156,4 +159,41 @@ void sprite_player(u8 x, u8 y, u8 dir, u8 frame) {
 
 void sprite_hide(void) {
     VPOKE(VRAM_SAT, 0xD8);
+}
+
+// Crate sprite = SAT entries 3..5 (after the player's three)
+#define BOX_SPR_PAT  (sizeof(g_spr_pat) / 32)   // first 16x16 pattern of the crate
+
+void sprite_box(u8 x, u8 y) {
+    u8 i;
+    u16 sat = VRAM_SAT + GFX_SPR_LAYERS * 4;
+    for (i = 0; i < 3; i++) {
+        VPOKE(sat++, (u8)(y - 1));
+        VPOKE(sat++, x);
+        VPOKE(sat++, (u8)((BOX_SPR_PAT + i) << 2));
+        VPOKE(sat++, 0);
+    }
+    VPOKE(sat, 0xD8);   // end of sprite list
+}
+
+void sprite_box_hide(void) {
+    VPOKE(VRAM_SAT + GFX_SPR_LAYERS * 4, 0xD8);
+}
+
+//-----------------------------------------------------------------------------
+// Palette helpers (MSX2)
+
+void palette_set(u8 idx, u16 rgb) {
+    VDP_SetPaletteEntry(idx, rgb);
+}
+
+void palette_restore(u8 idx) {
+    palette_set(idx, ((u16)g_palette[idx * 2 + 1] << 8) | g_palette[idx * 2]);
+}
+
+void floor_theme(u8 theme) {
+    const u16* t = g_floor_theme[theme % FLOOR_THEMES];
+    palette_set(PAL_FLOOR0, t[0]);
+    palette_set(PAL_FLOOR1, t[1]);
+    palette_set(PAL_FLOOR2, t[2]);
 }

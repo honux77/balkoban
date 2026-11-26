@@ -1,8 +1,8 @@
 // balkoban - keyboard + joystick input
 #include "balkoban.h"
 
-#define INPUT_DELAY   18   // frames before auto-repeat starts
-#define INPUT_REPEAT  6    // frames between repeats
+#define INPUT_DELAY   12   // frames before auto-repeat starts
+#define INPUT_REPEAT  2    // frames between repeats (+4 frames of slide)
 
 u8 g_held;
 u8 g_pressed;

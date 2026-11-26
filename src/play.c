@@ -73,8 +73,7 @@ static void draw_cell(u8 cx, u8 cy) {
 }
 
 static void draw_player(void) {
-    sprite_player((u8)((s_off_x + s_px * 2) << 3), (u8)((s_off_y + s_py * 2) << 3),
-                  s_dir, s_frame);
+    sprite_player((u8)((s_off_x + s_px * 2) << 3), (u8)((s_off_y + s_py * 2) << 3), s_dir, s_frame);
 }
 
 // Status row: "01-03 MOVES 0012 PAR 0034 **"
@@ -109,6 +108,7 @@ static u8 chapter_song(void) {
 static void start_level(void) {
     u8 x, y;
     music_play(chapter_song());
+    floor_theme(g_cur_chapter);
     load_level(g_cur_level);
     cls();
     for (y = 0; y < s_map_h; y++)
@@ -137,6 +137,23 @@ static void push_undo(i8 bx, i8 by, i8 bc_delta) {
     e->bc_delta = bc_delta;
 }
 
+#define SLIDE_STEPS   4    // frames per step: 16 px in 4 px increments
+#define CELL_X(cx)    ((u8)((s_off_x + (cx) * 2) << 3))
+#define CELL_Y(cy)    ((u8)((s_off_y + (cy) * 2) << 3))
+
+// Glide the player (and a pushed crate drawn as a sprite) one cell
+static void slide(i8 dx, i8 dy, bool box) {
+    u8 i, x = CELL_X(s_px), y = CELL_Y(s_py);
+    if (box) sprite_box((u8)(x + dx * 16), (u8)(y + dy * 16));
+    for (i = 1; i <= SLIDE_STEPS; i++) {
+        i8 o = (i8)(i * (16 / SLIDE_STEPS));
+        u8 px = (u8)(x + dx * o), py = (u8)(y + dy * o);
+        Halt();
+        sprite_player(px, py, s_dir, s_frame);
+        if (box) sprite_box((u8)(px + dx * 16), (u8)(py + dy * 16));
+    }
+}
+
 static bool try_move(i8 dx, i8 dy) {
     i8 nx = (i8)s_px + dx, ny = (i8)s_py + dy;
     i8 bx, by, bc_delta = 0;
@@ -148,9 +165,12 @@ static bool try_move(i8 dx, i8 dy) {
 
     if (dest == TILE_FLOOR || dest == TILE_GOAL) {
         push_undo(-1, -1, 0);
+        s_step ^= 2;
+        s_frame = s_step;                   // walk pose 0 / 2
+        sound_play(80, 6, 3);
+        slide(dx, dy, false);
         s_px = (u8)nx; s_py = (u8)ny;
         s_moves++;
-        sound_play(80, 6, 3);
         return true;
     }
     if (dest != TILE_BOX && dest != TILE_BOX_GOAL)
@@ -166,17 +186,22 @@ static bool try_move(i8 dx, i8 dy) {
     if (dest == TILE_BOX_GOAL) bc_delta++;   // box leaves a goal
     if (bdest == TILE_GOAL)    bc_delta--;   // box reaches a goal
     push_undo(nx, ny, bc_delta);
+    s_step ^= 2;
+    s_frame = s_step;
+    sound_play(200, 10, 5);
 
+    // lift the crate off the map, glide it as a sprite, then put it down
     s_map[ny][nx] = (dest == TILE_BOX_GOAL) ? TILE_GOAL : TILE_FLOOR;
-    s_map[by][bx] = (bdest == TILE_GOAL) ? TILE_BOX_GOAL : TILE_BOX;
     draw_cell((u8)nx, (u8)ny);
+    slide(dx, dy, true);
+    s_map[by][bx] = (bdest == TILE_GOAL) ? TILE_BOX_GOAL : TILE_BOX;
     draw_cell((u8)bx, (u8)by);
+    sprite_box_hide();
 
     s_boxes = (u8)((i8)s_boxes + bc_delta);
     s_px = (u8)nx; s_py = (u8)ny;
     s_moves++;
-    if (bdest == TILE_GOAL) sound_play(40, 15, 10);
-    else                    sound_play(200, 10, 5);
+    if (bdest == TILE_GOAL) sound_play(40, 15, 10);   // "clunk" on the goal
     return true;
 }
 
@@ -238,9 +263,22 @@ static u8 pause_menu(void) {
 // CLEAR SEQUENCE
 //=============================================================================
 
-static void play_jingle(u8 song) {
+// Jingle with the done crates flashing and the player hopping
+static void celebrate(u8 song) {
+    u8 t = 0;
     music_play(song);
-    while (music_playing()) Halt();
+    while (music_playing()) {
+        bool up = (t & 8) != 0;
+        Halt();
+        if ((t & 7) == 0) {
+            if (up) palette_set(COL_LIME, 0x777);
+            else    palette_restore(COL_LIME);
+        }
+        sprite_player(CELL_X(s_px), (u8)(CELL_Y(s_py) - (up ? 4 : 0)), DIR_DOWN, up ? 0 : 1);
+        t++;
+    }
+    palette_restore(COL_LIME);
+    sprite_player(CELL_X(s_px), CELL_Y(s_py), DIR_DOWN, 1);
 }
 
 // Next uncleared level in this chapter after the current one; 0xFF if none
@@ -260,7 +298,8 @@ static bool level_cleared(void) {
     u8 next;
     u16 par = g_level_par[g_cur_level];
     bool perfect = par && s_moves <= par;
-    wait_frames(30);
+    music_stop();
+    wait_frames(12);
     progress_set_cleared(g_cur_level);
     if (perfect) progress_set_perfect(g_cur_level);
 
@@ -269,7 +308,7 @@ static bool level_cleared(void) {
     print_center(STATUS_ROW, perfect ? "PERFECT!" : "STAGE CLEAR!", true);
     if (!perfect && par)
         print_center(STATUS_ROW + 1, "TRY FOR PAR WITH RETRY", false);
-    play_jingle(perfect ? SONG_PERFECT : SONG_CLEAR);
+    celebrate(perfect ? SONG_PERFECT : SONG_CLEAR);
 
     if (progress_try_unlock(g_cur_chapter)) {
         u8 pw[5], i;
@@ -318,8 +357,6 @@ u8 play_run(void) {
             else                     { dy =  1; s_dir = DIR_DOWN; }
 
             if (try_move(dx, dy)) {
-                s_step ^= 2;
-                s_frame = s_step;   // walk pose 0 / 2
                 s_idle  = IDLE_FRAMES;
                 draw_player();
                 draw_moves();

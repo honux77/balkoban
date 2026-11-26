@@ -33,6 +33,7 @@ u8 title_run(void) {
     bool redraw = true;
 
     cls();
+    floor_theme(0);
     if (!music_playing()) music_play(SONG_TITLE);
     print_big(8, 3, "BALKOBAN");
     print(2, 18, "TILES  DANI MACCARI");

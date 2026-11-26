@@ -68,6 +68,11 @@ void put_metatile(u8 x, u8 y, u8 tile);          // x,y in 8x8 char cells
 void print_big(u8 x, u8 y, const c8* str);       // 2x2 char letters (title)
 void sprite_player(u8 x, u8 y, u8 dir, u8 frame); // x,y in pixels
 void sprite_hide(void);
+void sprite_box(u8 x, u8 y);                     // sliding crate, pixels
+void sprite_box_hide(void);
+void palette_set(u8 idx, u16 rgb);               // RGB16: 0x0GRB (3 bits each)
+void palette_restore(u8 idx);
+void floor_theme(u8 theme);                      // recolour the floor shades
 
 //=============================================================================
 // ctrl.c - input

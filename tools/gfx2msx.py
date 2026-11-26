@@ -71,6 +71,18 @@ def pixels(img):
 # these are pushed apart and reserved so the floor keeps its texture.
 GRASS = [(1, 3, 1), (2, 4, 1), (4, 5, 1)]   # shadow, base, highlight
 
+# Floor colour themes, cycled per chapter: the three GRASS slots are rewritten
+# at run time. Chosen to stay distinct from crate (brown), done crate (lime)
+# and goal (orange).
+FLOOR_THEMES = [
+    ('MEADOW', GRASS),
+    ('NIGHT',  [(0, 1, 3), (1, 2, 4), (2, 4, 5)]),
+    ('SNOW',   [(4, 4, 5), (5, 6, 6), (7, 7, 7)]),
+    ('MOSS',   [(0, 2, 2), (1, 3, 2), (2, 5, 3)]),
+    ('DUSK',   [(2, 1, 3), (3, 2, 4), (5, 3, 5)]),
+    ('SAND',   [(5, 4, 2), (6, 5, 3), (7, 6, 4)]),
+]
+
 def grass_shade(c):
     """Map a source grass pixel (3-bit) to one of the GRASS shades by brightness."""
     lum = c[0] + c[1] + c[2]
@@ -234,6 +246,19 @@ def main():
     pal = build_palette(weighted, pinned=GRASS + [GOAL_HILITE])
 
     tiles = [convert_tile(pal, px) for px in tile_px]
+    grass_idx = [pal.index(c) for c in GRASS]
+    # crate as a 3-layer sprite, drawn while it slides
+    box_spr = convert_sprite(pal, tile_px[[t[0] for t in TILES].index('BOX')])
+    box_spr_pat = [b for pat, _ in box_spr for b in pat]
+    box_spr_col = [b for _, col in box_spr for b in col]
+    # lime body colour of the done crate (most common non-black colour)
+    from collections import Counter as _C
+    lime_px = tile_px[[t[0] for t in TILES].index('BOX_GOAL')]
+    col_lime = _C(nearest(pal, c) for row in lime_px for c in row if c and sum(c) > 2).most_common(1)[0][0]
+    theme_words = []
+    for _, shades in FLOOR_THEMES:
+        for r, g, b in shades:
+            theme_words.append((g << 8) | (r << 4) | b)
     sprites = [[convert_sprite(pal, px) for px in frames] for frames in spr_px]
 
     pal_bytes = []
@@ -260,7 +285,17 @@ def main():
            '#define COL_WHITE        15',
            f'#define COL_YELLOW       {nearest(pal, (7, 6, 1))}',
            f'#define COL_ORANGE       {nearest(pal, (7, 3, 0))}',
-           f'#define COL_GRAY         {nearest(pal, (5, 5, 5))}', '',
+           f'#define COL_GRAY         {nearest(pal, (5, 5, 5))}',
+           f'#define COL_LIME         {col_lime}   // done-crate body (flashed on clear)', '',
+           '// Floor themes: palette slots of the 3 grass shades, rewritten per chapter',
+           f'#define PAL_FLOOR0       {grass_idx[0]}',
+           f'#define PAL_FLOOR1       {grass_idx[1]}',
+           f'#define PAL_FLOOR2       {grass_idx[2]}',
+           f'#define FLOOR_THEMES     {len(FLOOR_THEMES)}',
+           'extern const u16 g_floor_theme[FLOOR_THEMES][3];   // RGB16 for VDP_SetPaletteEntry', '',
+           '// Crate sprite (3 layers) for sliding boxes',
+           f'extern const u8 g_box_spr_pat[{len(box_spr_pat)}];',
+           f'extern const u8 g_box_spr_col[{len(box_spr_col)}];', '',
            '// MSX2 palette, 16 entries x [0RRR0BBB, 00000GGG]',
            f'extern const u8 g_palette[{len(pal_bytes)}];',
            '// Tile patterns/colours: tile*32 + quadrant(TL,TR,BL,BR)*8 + line',
@@ -276,7 +311,12 @@ def main():
            c_array('g_tile_pat', tile_pat), '',
            c_array('g_tile_col', tile_col), '',
            c_array('g_spr_pat', spr_pat), '',
-           c_array('g_spr_col', spr_col), '']
+           c_array('g_spr_col', spr_col), '',
+           c_array('g_box_spr_pat', box_spr_pat), '',
+           c_array('g_box_spr_col', box_spr_col), '',
+           'const u16 g_floor_theme[FLOOR_THEMES][3] = {'] + [
+           f'    {{ 0x{theme_words[i*3]:03X}, 0x{theme_words[i*3+1]:03X}, 0x{theme_words[i*3+2]:03X} }},  // {FLOOR_THEMES[i][0]}'
+           for i in range(len(FLOOR_THEMES))] + ['};', '']
     out_c = os.path.splitext(args.output)[0] + '.c'
     with open(args.output, 'w') as f:
         f.write('\n'.join(hdr))
