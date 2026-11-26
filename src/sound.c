@@ -35,6 +35,8 @@ static Voice s_voice[3];
 static volatile u8  s_song_req;     // 0xFF none, 0xFE stop, else song id
 static volatile u8  s_song_active;  // non-zero while any voice is running
 static u8 s_cur_song;               // last song requested (0xFF = none)
+static u8 s_loaded;                 // song held in s_song_ram (0xFF = none)
+static u8 s_song_ram[MUSIC_MAX_BYTES];   // song data lives in ROM segment MUSIC_SEG
 
 static volatile u16 s_sfx_period;
 static volatile u8  s_sfx_vol;
@@ -86,7 +88,7 @@ static void song_start(u8 id) {
     u8 i;
     for (i = 0; i < 3; i++) {
         Voice* v = &s_voice[i];
-        v->ptr  = g_song_data[id][i];
+        v->ptr  = s_song_ram + g_song_chan[id][i];
         v->loop = v->ptr;
         v->vol  = 12;
         v->env  = 0;
@@ -204,6 +206,7 @@ void sound_init(void) {
     s_song_req = NO_REQ;
     s_song_active = 0;
     s_cur_song = 0xFF;
+    s_loaded = 0xFF;
     s_sfx_req = 0;
     s_sfx_left = 0;
     for (i = 0; i < 3; i++) {
@@ -227,6 +230,16 @@ void sound_play(u16 period, u8 vol, u8 dur) {
 }
 
 void music_play(u8 song) {
+    if (s_loaded != song) {
+        // stop the voices before their data is overwritten, then copy
+        DisableInterrupt();
+        song_stop();
+        s_song_req = NO_REQ;
+        s_loaded = 0xFF;
+        EnableInterrupt();
+        seg_copy(MUSIC_SEG, g_music_data + g_song_offset[song], s_song_ram, g_song_size[song]);
+        s_loaded = song;
+    }
     s_cur_song = song;
     s_song_active = 1;                       // busy until the ISR has started it
     s_song_req = song;

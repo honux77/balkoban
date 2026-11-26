@@ -268,7 +268,7 @@ u8 select_run(void) {
 //=============================================================================
 
 #define MT_X  9
-#define MT_Y  5
+#define MT_Y  4
 
 u8 music_test_run(void) {
     u8 sel = 0, playing = 0xFF, i;
@@ -289,7 +289,7 @@ u8 music_test_run(void) {
         }
         if (redraw) {
             for (i = 0; i < SONG_COUNT; i++) {
-                u8 y = MT_Y + i * 2;
+                u8 y = MT_Y + i;
                 clear_row(y);
                 put_char(MT_X - 1, y, sel == i ? (u8)('>' + PAT_HILITE) : ' ');
                 print_num(MT_X + 1, y, (u16)i + 1, 2, sel == i);
@@ -303,7 +303,7 @@ u8 music_test_run(void) {
         ctrl_update();
 
         // the player bobs to the beat while something plays
-        sprite_player(MT_X * 8 - 24, (u8)(MT_Y * 8 + sel * 16 - 4 -
+        sprite_player(MT_X * 8 - 24, (u8)(MT_Y * 8 + sel * 8 - 4 -
                       ((playing != 0xFF && (g_frame_count & 8)) ? 2 : 0)),
                       DIR_RIGHT, (playing != 0xFF && (g_frame_count & 16)) ? 0 : 1);
         g_frame_count++;

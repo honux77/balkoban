@@ -2,15 +2,27 @@
 #pragma once
 
 #define SONG_TITLE      0
-#define SONG_SELECT     1
-#define SONG_PUZZLE1    2
-#define SONG_PUZZLE2    3
-#define SONG_PUZZLE3    4
-#define SONG_PUZZLE4    5
-#define SONG_CLEAR      6
-#define SONG_PERFECT    7
-#define SONG_COUNT     8
+#define SONG_OPENING    1
+#define SONG_SELECT     2
+#define SONG_PUZZLE1    3
+#define SONG_PUZZLE2    4
+#define SONG_PUZZLE3    5
+#define SONG_PUZZLE4    6
+#define SONG_CLEAR      7
+#define SONG_PERFECT    8
+#define SONG_DAILY      9
+#define SONG_TENDER     10
+#define SONG_BLUE       11
+#define SONG_ENDING     12
+#define SONG_COUNT     13
+
+#define MUSIC_SEG       3      // ROM segment holding the song data
+#define MUSIC_MAX_BYTES 1232   // biggest song (RAM play buffer)
 
 extern const u16 g_note_period[96];
-extern const u8* const g_song_data[SONG_COUNT][3];   // channel A, B, C
+extern const u16 g_song_offset[SONG_COUNT];    // song start in g_music_data
+extern const u16 g_song_size[SONG_COUNT];
+extern const u16 g_song_chan[SONG_COUNT][3];   // channel A, B, C start in the song
 extern const c8* const g_song_name[SONG_COUNT];
+// In segment MUSIC_SEG: only valid while that segment is switched in
+extern const u8 g_music_data[];

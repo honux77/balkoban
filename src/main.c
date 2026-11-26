@@ -34,6 +34,16 @@ u16 solution_load(u8 level) {
     return n;
 }
 
+// Copy n bytes from ROM segment seg (seen at 8000h-BFFFh) to RAM.
+// Same rules as solution_load: segment 0 only, interrupts off.
+void seg_copy(u8 seg, const u8* src, u8* dst, u16 n) {
+    DisableInterrupt();
+    SET_BANK_SEGMENT(1, seg);
+    while (n--) *dst++ = *src++;
+    SET_BANK_SEGMENT(1, 1);
+    EnableInterrupt();
+}
+
 void main(void) {
     u8 state = STATE_TITLE;
     g_frame_count = 0;   // RAM is not cleared at boot

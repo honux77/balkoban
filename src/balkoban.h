@@ -153,4 +153,5 @@ extern u8 g_frame_count;   // free-running frame counter for small animations
 extern bool g_cheat;       // hidden auto-solve unlocked
 extern u8 g_sol_buf[];     // packed solution, 2 bits per move (0 U, 1 R, 2 D, 3 L)
 u16 solution_load(u8 level);   // main.c (segment 0); returns the move count
+void seg_copy(u8 seg, const u8* src, u8* dst, u16 n);   // main.c (segment 0)
 u8 play_run(void);       // play.c
