@@ -14,3 +14,5 @@ tools/generated.txt
 story/ill/*.png
 # DANI MACCARI tileset: license forbids redistributing the asset (kept in S3, see tools/assets.sh)
 tiles/Sokoban - Free TIleset/*.png
+# scratch files; tmp/imagegen is kept in S3 (tools/assets.sh)
+tmp/
