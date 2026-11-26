@@ -23,7 +23,7 @@ TCL="$(mktemp -t balkoban_snap).tcl"
   t=$(echo "$t + ${SNAP_AFTER:-1.5}" | bc)
   echo "after time $t { screenshot -raw $OUT; exit }"
 } > "$TCL"
-"$OPENMSX" -machine C-BIOS_MSX2 -cart "$ROOT/out/balkoban.rom" -script "$TCL" >/dev/null 2>&1 &
+"$OPENMSX" -machine C-BIOS_MSX2 -cart "$ROOT/out/balkoban.rom" -romtype ASCII16 -script "$TCL" >/dev/null 2>&1 &
 P=$!
 for i in $(seq 1 60); do kill -0 $P 2>/dev/null || break; sleep 1; done
 kill $P 2>/dev/null || true

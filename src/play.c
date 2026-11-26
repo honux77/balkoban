@@ -141,7 +141,7 @@ static void push_undo(i8 bx, i8 by, i8 bc_delta) {
     e->bc_delta = bc_delta;
 }
 
-#define SLIDE_STEPS   4    // frames per step: 16 px in 4 px increments
+static u8 s_slide_px = 4;  // pixels per frame while gliding (4 = 4 frames per cell)
 #define CELL_X(cx)    ((u8)((s_off_x + (cx) * 2) << 3))
 #define CELL_Y(cy)    ((u8)((s_off_y + (cy) * 2) << 3))
 
@@ -149,8 +149,8 @@ static void push_undo(i8 bx, i8 by, i8 bc_delta) {
 static void slide(i8 dx, i8 dy, bool box) {
     u8 i, x = CELL_X(s_px), y = CELL_Y(s_py);
     if (box) sprite_box((u8)(x + dx * 16), (u8)(y + dy * 16));
-    for (i = 1; i <= SLIDE_STEPS; i++) {
-        i8 o = (i8)(i * (16 / SLIDE_STEPS));
+    for (i = s_slide_px; i <= 16; i += s_slide_px) {
+        i8 o = (i8)i;
         u8 px = (u8)(x + dx * o), py = (u8)(y + dy * o);
         Halt();
         sprite_player(px, py, s_dir, s_frame);
@@ -232,19 +232,24 @@ static void undo_move(void) {
 // PAUSE MENU (drawn over the status rows)
 //=============================================================================
 
-enum { PAUSE_CONTINUE, PAUSE_RETRY, PAUSE_LEVELS, PAUSE_COUNT };
-static const c8* const s_pause_items[PAUSE_COUNT] = { "CONTINUE", "RETRY", "LEVELS" };
-static const u8 s_pause_x[PAUSE_COUNT] = { 3, 14, 22 };
+enum { PAUSE_CONTINUE, PAUSE_RETRY, PAUSE_LEVELS, PAUSE_SOLVE, PAUSE_COUNT };
+static const c8* const s_pause_items[PAUSE_COUNT] = { "CONTINUE", "RETRY", "LEVELS", "SOLVE" };
+static const u8 s_pause_x[PAUSE_COUNT] = { 2, 12, 19, 26 };
+
+// Hidden code typed in the pause menu: up up down down left right left right
+static const u8 s_code[8] = { BTN_UP, BTN_UP, BTN_DOWN, BTN_DOWN,
+                              BTN_LEFT, BTN_RIGHT, BTN_LEFT, BTN_RIGHT };
 
 static u8 pause_menu(void) {
-    u8 sel = PAUSE_CONTINUE, i;
+    u8 sel = PAUSE_CONTINUE, i, code_pos = 0;
+    u8 items = g_cheat ? PAUSE_COUNT : PAUSE_SOLVE;
     bool redraw = true;
     ctrl_wait_release();
     clear_row(STATUS_ROW);
     clear_row(STATUS_ROW + 1);
     while (1) {
         if (redraw) {
-            for (i = 0; i < PAUSE_COUNT; i++) {
+            for (i = 0; i < items; i++) {
                 put_char(s_pause_x[i] - 1, STATUS_ROW, i == sel ? (u8)('>' + PAT_HILITE) : ' ');
                 if (i == sel) print_hi(s_pause_x[i], STATUS_ROW, s_pause_items[i]);
                 else          print(s_pause_x[i], STATUS_ROW, s_pause_items[i]);
@@ -253,8 +258,19 @@ static u8 pause_menu(void) {
         }
         Halt();
         ctrl_update();
-        if ((g_pressed & BTN_LEFT) && sel > 0)               { sel--; redraw = true; SFX_CURSOR(); }
-        if ((g_pressed & BTN_RIGHT) && sel < PAUSE_COUNT - 1) { sel++; redraw = true; SFX_CURSOR(); }
+        if (g_pressed & BTN_DIRS) {
+            u8 d = g_pressed & BTN_DIRS;
+            if (d == s_code[code_pos]) code_pos++;
+            else code_pos = (d == s_code[0]) ? 1 : 0;
+            if (code_pos == 8 && !g_cheat) {
+                g_cheat = true;
+                items = PAUSE_COUNT;
+                sound_play(30, 15, 30);          // a high "ding"
+                redraw = true;
+            }
+        }
+        if ((g_pressed & BTN_LEFT) && sel > 0)         { sel--; redraw = true; SFX_CURSOR(); }
+        if ((g_pressed & BTN_RIGHT) && sel < items - 1) { sel++; redraw = true; SFX_CURSOR(); }
         if (g_pressed & BTN_OK)   { SFX_OK(); break; }
         if (g_pressed & BTN_BACK) { sel = PAUSE_CONTINUE; break; }
     }
@@ -342,6 +358,57 @@ static bool level_cleared(void) {
 //=============================================================================
 // MAIN LOOP
 //=============================================================================
+
+//=============================================================================
+// HIDDEN AUTO-SOLVE
+//=============================================================================
+
+// Replays the stored solution from the start position. Any button stops it
+// and hands control back where it stopped. Auto-solved levels never count
+// as cleared.
+static void auto_solve(void) {
+    u16 n = solution_load(g_cur_level), i;
+    if (!n) {
+        clear_row(STATUS_ROW + 1);
+        print_center(STATUS_ROW + 1, "NO SOLUTION STORED", true);
+        wait_frames(90);
+        draw_status();
+        return;
+    }
+    start_level();
+    clear_row(STATUS_ROW + 1);
+    print(1, STATUS_ROW + 1, "AUTO SOLVE  ANY BUTTON:STOP");
+    ctrl_wait_release();
+    s_slide_px = 8;                                   // twice as fast
+    for (i = 0; i < n; i++) {
+        u8 d = (g_sol_buf[i >> 2] >> ((i & 3) << 1)) & 3;
+        i8 dx = 0, dy = 0;
+        switch (d) {
+        case 0:  dy = -1; s_dir = DIR_UP;    break;
+        case 1:  dx =  1; s_dir = DIR_RIGHT; break;
+        case 2:  dy =  1; s_dir = DIR_DOWN;  break;
+        default: dx = -1; s_dir = DIR_LEFT;  break;
+        }
+        try_move(dx, dy);
+        draw_player();
+        draw_moves();
+        ctrl_update();
+        if (g_pressed) break;
+        Halt();
+    }
+    s_slide_px = 4;
+    s_frame = 1;
+    draw_player();
+    if (!s_boxes) {
+        clear_row(STATUS_ROW + 1);
+        print_center(STATUS_ROW + 1, "SOLVED! NOW YOUR TURN", true);
+        wait_frames(120);
+        start_level();                                // not counted as a clear
+    } else {
+        draw_status();
+    }
+    ctrl_wait_release();
+}
 
 #define UNDO_DELAY    18   // hold A this long before undo repeats
 #define UNDO_REPEAT   4    // then one undo every N frames
@@ -444,6 +511,7 @@ u8 play_run(void) {
             switch (pause_menu()) {
             case PAUSE_RETRY:  start_level(); break;
             case PAUSE_LEVELS: return STATE_SELECT;
+            case PAUSE_SOLVE:  auto_solve(); break;
             default: break;
             }
         }

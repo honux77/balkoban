@@ -20,7 +20,11 @@ python3 "$SCRIPT_DIR/tools/map2c.py" "$SCRIPT_DIR"/maps/*.txt \
     --layout "$SCRIPT_DIR/maps/layout.txt" \
     -o "$SCRIPT_DIR/src/levels.h"
 
-# Step 1a: compile music (MML -> src/music.h/.c)
+# Step 1a: auto-solve data (tools/solutions.txt -> ROM segment 2)
+echo "=== Generating solution data ==="
+python3 "$SCRIPT_DIR/tools/sol2c.py" -o "$SCRIPT_DIR/src/solutions.h"
+
+# Step 1a2: compile music (MML -> src/music.h/.c)
 echo "=== Generating music data ==="
 python3 "$SCRIPT_DIR/tools/mml2c.py" "$SCRIPT_DIR"/music/*.mml -o "$SCRIPT_DIR/src/music.h"
 
@@ -45,7 +49,7 @@ IHX="$SCRIPT_DIR/out/balkoban.ihx"
 ROM="$SCRIPT_DIR/out/balkoban.rom"
 if [ -f "$IHX" ]; then
     echo "=== Converting IHX → ROM ==="
-    python3 "$SCRIPT_DIR/tools/ihx2rom.py" "$IHX" -o "$ROM" -s 0x4000 -l 32768
+    python3 "$SCRIPT_DIR/tools/ihx2rom.py" "$IHX" -o "$ROM" -s 0x4000 -l 65536 --mapper
     echo "ROM: $ROM"
 else
     echo "IHX not found, build may have failed"
@@ -55,5 +59,5 @@ fi
 # Optional: launch openMSX (pass 'run' as argument)
 if [ "$RUN" = 1 ]; then
     echo "=== Launching openMSX ==="
-    /Applications/openMSX.app/Contents/MacOS/openmsx -machine MSX2 -cart "$ROM" &
+    /Applications/openMSX.app/Contents/MacOS/openmsx -machine MSX2 -cart "$ROM" -romtype ASCII16 &
 fi

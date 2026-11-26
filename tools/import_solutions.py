@@ -22,6 +22,7 @@ YASS on macOS (used for 2#21 and 2#31, which tools/solve.py cannot crack):
 import sys, os, re, csv, glob, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from solve import load_levels, verify, Level
+from make_solutions import load_cache, save_cache
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP_CHARS = set('# @+$*.')
@@ -64,6 +65,7 @@ def main():
         for n, lv in enumerate(load_levels(path), 1):
             index[norm(lv.rows)] = (f'{tag}#{n}', lv)
 
+    cache = load_cache()
     rows = list(csv.DictReader(open(args.analysis)))
     by_id = {r['id']: r for r in rows}
     changed = 0
@@ -77,6 +79,8 @@ def main():
             print(f'  {lid}: solution does NOT verify, skipped', file=sys.stderr)
             continue
         moves, pushes = len(lurd), sum(c.isupper() for c in lurd)
+        if lid not in cache or len(cache[lid]) > moves:
+            cache[lid] = lurd                 # auto-solve data (tools/solutions.txt)
         r = by_id.get(lid)
         if r is None:
             print(f'  {lid}: not in {args.analysis}, run analyze.py first', file=sys.stderr)
@@ -88,6 +92,7 @@ def main():
         changed += 1
         print(f'  {lid}: {moves} moves / {pushes} pushes imported', file=sys.stderr)
 
+    save_cache(cache)
     with open(args.analysis, 'w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()

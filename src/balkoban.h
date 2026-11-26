@@ -149,4 +149,7 @@ u8 password_run(void);
 u8 select_run(void);
 u8 music_test_run(void);
 extern u8 g_frame_count;   // free-running frame counter for small animations
+extern bool g_cheat;       // hidden auto-solve unlocked
+extern u8 g_sol_buf[];     // packed solution, 2 bits per move (0 U, 1 R, 2 D, 3 L)
+u16 solution_load(u8 level);   // main.c (segment 0); returns the move count
 u8 play_run(void);       // play.c
