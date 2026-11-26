@@ -10,6 +10,14 @@ followed somewhere below by a line of LURD moves (optionally after a
 "Solution" header). Each map is matched against maps/*.txt by its exact
 layout, every solution is replayed with solve.verify(), and only verified
 solutions are written (moves, pushes). Shorter existing solutions are kept.
+
+YASS on macOS (used for 2#21 and 2#31, which tools/solve.py cannot crack):
+  brew install fpc
+  download YASS_2_153.zip from sourceforge.net/projects/sokobanyasc (GPL-3.0)
+  use YASS64/YASS.pas; under {$ELSE} of the WINDOWS uses-block, add
+  "uses SysUtils;" unconditionally (GetTickCount64), then: fpc -O3 YASS.pas
+  ./YASS levels.txt -maxtime 300 < /dev/null
+  -> "levels, YASS 2.153 (64-bit) Solutions.sok" is the input for this tool
 """
 import sys, os, re, csv, glob, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

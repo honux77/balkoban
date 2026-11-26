@@ -117,7 +117,7 @@ id,w,h,boxes,fits,pushes,moves,limit,explored,score,title
 2#17,12,10,5,1,63,481,,36726,35.9,Level 17
 2#18,9,7,7,1,18,91,,38250,26.7,Level 18 Baffling 2
 2#19,12,9,5,1,51,212,,18592,31.9,Level 19 Puppy
-2#21,10,10,8,1,,,,,,Level 21 Donkey Kong+
+2#21,10,10,8,1,142,486,,,,Level 21 Donkey Kong+
 2#23,8,9,6,1,30,180,,8464,26.5,Level 23
 2#24,11,11,6,1,55,198,,270898,37.8,Level 24
 2#25,10,10,6,1,114,512,,111210,51.3,Level 25
@@ -125,5 +125,5 @@ id,w,h,boxes,fits,pushes,moves,limit,explored,score,title
 2#27,11,9,5,1,72,352,,42685,38.4,Level 27
 2#29,12,9,5,1,56,218,,47027,34.5,Level 29
 2#30,16,10,5,1,100,1168,,92547,46.5,Level 30 London Underground
-2#31,12,11,8,1,,,,,,Level 31 Twins
+2#31,12,11,8,1,92,525,,,,Level 31 Twins
 2#32,9,10,5,1,60,388,,18332,34.2,Level 32
