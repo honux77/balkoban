@@ -41,6 +41,7 @@ static const u8* s_pc;
 static bool s_skip;        // B pressed: leave the scene
 static bool s_from_gallery;   // scene started from the STORY menu
 static u8 s_gallery_sel;
+static bool s_play_all;       // story mode: scenes run back to back
 
 void story_init(void) {
 #ifdef STORY_ALL_SEEN
@@ -50,6 +51,7 @@ void story_init(void) {
 #endif
     s_gallery_sel = 0;
     s_from_gallery = false;
+    s_play_all = false;
     g_story_next = 0xFF;
 }
 
@@ -194,7 +196,7 @@ void story_play(u8 scene) {
     bool shown = false;   // an illustration is on screen (faded in)
     u8 op;
 
-    s_seen |= 1u << scene;
+    if (!s_from_gallery) s_seen |= 1u << scene;   // story mode doesn't spoil the game
     s_skip = false;
     ctrl_wait_release();
     screen_setup();
@@ -252,7 +254,11 @@ u8 story_run(void) {
     g_story_next = 0xFF;
     if (scene < SCENE_COUNT) {
         story_play(scene);
-        if (scene == SCENE_ENDING) credits();
+        if (scene == SCENE_ENDING && !s_skip) credits();
+    }
+    if (s_play_all && !s_skip && scene < SCENE_ENDING) {   // story mode: next scene
+        g_story_next = scene + 1;
+        return STATE_STORY;
     }
     if (s_from_gallery) return STATE_GALLERY;
     if (scene == SCENE_ENDING) {
@@ -263,47 +269,54 @@ u8 story_run(void) {
 }
 
 //-----------------------------------------------------------------------------
-// STATE_GALLERY: list of scenes; the ones seen (all with the cheat) replay
+// STATE_GALLERY: story mode. Item 0 plays every scene in order (B stops),
+// the others replay one scene. Watching here never marks scenes as seen.
 
-#define GAL_X  9
-#define GAL_Y  4
+#define GAL_X      9
+#define GAL_Y      4
+#define GAL_ITEMS  (SCENE_COUNT + 1)
 
 static void gallery_line(u8 i, bool hi) {
-    u8 y = GAL_Y + i;
+    u8 y = GAL_Y + i + (i ? 1 : 0);   // blank row under "WATCH ALL"
+    void (*pr)(u8, u8, const c8*) = hi ? print_hi : print;
     clear_row(y);
     put_char(GAL_X - 2, y, hi ? (u8)('>' + PAT_HILITE) : ' ');
-    if (!story_seen(i) && !g_cheat) { print(GAL_X, y, "- - - - -"); return; }
-    if (i == SCENE_PROLOGUE)    { (hi ? print_hi : print)(GAL_X, y, "PROLOGUE"); return; }
-    if (i == SCENE_ENDING)      { (hi ? print_hi : print)(GAL_X, y, "ENDING"); return; }
-    (hi ? print_hi : print)(GAL_X, y, "CHAPTER");
+    if (i == 0) { pr(GAL_X, y, "WATCH ALL"); return; }
+    i--;
+    if (i == SCENE_PROLOGUE) { pr(GAL_X, y, "PROLOGUE"); return; }
+    if (i == SCENE_ENDING)   { pr(GAL_X, y, "ENDING"); return; }
+    pr(GAL_X, y, "CHAPTER");
     print_num(GAL_X + 8, y, i, 2, hi);
 }
 
 u8 gallery_run(void) {
     u8 i, sel = s_gallery_sel;
     s_from_gallery = false;
+    s_play_all = false;
     cls();
-    print_center(1, "STORY", true);
-    print_center(21, "A/SPACE:PLAY", false);
-    print_center(22, "B/ESC:BACK", false);
-    for (i = 0; i < SCENE_COUNT; i++) gallery_line(i, i == sel);
+    print_center(1, "STORY MODE", true);
+    print_center(21, "A/SPACE:PLAY  B/ESC:BACK", false);
+    print_center(22, "IN A SCENE  B/ESC:STOP", false);
+    for (i = 0; i < GAL_ITEMS; i++) gallery_line(i, i == sel);
     if (music_current() != SONG_OPENING || !music_playing()) music_play(SONG_OPENING);
     ctrl_wait_release();
     while (1) {
         u8 old = sel;
         Halt();
         ctrl_update();
-        if ((g_pressed & BTN_UP) && sel > 0)               sel--;
-        if ((g_pressed & BTN_DOWN) && sel < SCENE_COUNT - 1) sel++;
+        if ((g_pressed & BTN_UP) && sel > 0)             sel--;
+        if ((g_pressed & BTN_DOWN) && sel < GAL_ITEMS - 1) sel++;
         if (sel != old) {
             SFX_CURSOR();
             gallery_line(old, false);
             gallery_line(sel, true);
         }
-        if ((g_pressed & BTN_OK) && (story_seen(sel) || g_cheat)) {
+        if (g_pressed & BTN_OK) {
+            SFX_OK();
             s_gallery_sel = sel;
             s_from_gallery = true;
-            g_story_next = sel;
+            s_play_all = (sel == 0);
+            g_story_next = sel ? sel - 1 : SCENE_PROLOGUE;
             return STATE_STORY;
         }
         if (g_pressed & BTN_BACK) {

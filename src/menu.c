@@ -30,7 +30,7 @@ static void demo_draw(u8 box) {
 }
 
 enum { TITLE_START, TITLE_PASSWORD, TITLE_STORY, TITLE_MUSIC, TITLE_ITEMS };
-static const c8* const s_title_items[TITLE_ITEMS] = { "START", "PASSWORD", "STORY", "MUSIC TEST" };
+static const c8* const s_title_items[TITLE_ITEMS] = { "START", "PASSWORD", "STORY MODE", "MUSIC TEST" };
 #define TITLE_MENU_X  12
 #define TITLE_MENU_Y  10
 
