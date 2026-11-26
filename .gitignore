@@ -8,3 +8,4 @@ out/
 .DS_Store
 tools/.venv/
 __pycache__/
+tools/generated.txt

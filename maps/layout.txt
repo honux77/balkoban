@@ -134,24 +134,18 @@
 2#8    # b4 p60 par242 s30.7  Level 8
 2#19   # b5 p51 par212 s31.9  Level 19 Puppy
 
-= MASTER WORKS
+= FINAL PUSH
 1#92   # b5 p55 par317 s33.2  Level 92
 2#11   # b5 p57 par226 s34.1  Level 11 Stairs
 2#29   # b5 p56 par218 s34.5  Level 29
 2#32   # b5 p60 par388 s34.2  Level 32
 2#17   # b5 p63 par481 s35.9  Level 17
 1#60   # b4 p72 par313 s35.7  Level 60
+2#24   # b6 p55 par198 s37.8  Level 24
 2#27   # b5 p72 par352 s38.4  Level 27
-2#26   # b5 p81 par457 s41.9  Level 26
-2#10   # b6 p69 par391 s40.8  Level 10
-2#6    # b6 p89 par467 s46.5  Level 6 Easy-going
-
-= FINAL PUSH
-2#30   # b5 p100 par1168 s46.5  Level 30 London Underground
-2#25   # b6 p114 par512 s51.3  Level 25
 1#67   # b6 p? par261 s?  Level 67
-2#13   # b6 p? par- s?  Level 13
-2#15   # b6 p? par- s?  Level 15
-2#21   # b8 p? par- s?  Level 21 Donkey Kong+
-2#24   # b6 p? par- s?  Level 24
-2#31   # b8 p? par- s?  Level 31 Twins
+2#10   # b6 p69 par391 s40.8  Level 10
+2#26   # b5 p81 par457 s41.9  Level 26
+2#6    # b6 p89 par467 s46.5  Level 6 Easy-going
+2#25   # b6 p114 par512 s51.3  Level 25
+2#13   # b6 p109 par345 s51.5  Level 13
