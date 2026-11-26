@@ -1,7 +1,19 @@
 #!/usr/bin/env python3
 """
-map2c.py - SokobanYASC .txt → C header (levels.h)
-Usage: python3 tools/map2c.py maps/*.txt -o src/levels.h
+map2c.py - SokobanYASC .txt -> src/levels.h + src/levels.c
+
+Usage:
+  python3 tools/map2c.py maps/*.txt -o src/levels.h [--layout maps/layout.txt]
+
+Level ids are "<file tag>#<n>": the file tag is the leading word of the file
+name ("0 balkoban.txt" -> "0"), n is the 1-based index inside that file.
+
+Layout file (optional; without it, all levels in file order, 10 per chapter):
+    = CHAPTER NAME          starts a chapter (uppercase, <= 20 chars)
+    1#4   anything          a level id (first word), the rest is ignored
+    # comment               only at the start of a line
+PAR per level: the file's "Limit:" (move-optimal), else "moves" from
+tools/analysis.csv (solver solution), else 0 = no par.
 """
 
 import sys
@@ -135,11 +147,56 @@ def pack_nibbles(w, h, grid):
     return result
 
 PW_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ'   # no vowels -> no accidental words
+NAME_MAX = 20
 
 def chapter_password(c):
     import hashlib
     h = hashlib.sha1(f'balkoban-chapter-{c}'.encode()).digest()
     return ''.join(PW_ALPHABET[b % len(PW_ALPHABET)] for b in h[:4])
+
+def file_tag(path):
+    return os.path.basename(path).split(' ')[0]
+
+def read_meta(path):
+    """Per-level metadata dicts (Title, Limit, ...) in file order."""
+    metas, cur_has_map, in_map = [], False, False
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            line = line.rstrip('\\n\\r')
+            if is_map_line(line):
+                if not in_map:
+                    metas.append({})
+                in_map = True
+                continue
+            in_map = False
+            if metas and ': ' in line:
+                k, v = line.split(': ', 1)
+                metas[-1].setdefault(k.strip(), v.strip())
+    return metas
+
+def read_layout(path):
+    chapters = []
+    with open(path, encoding='utf-8') as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith('#'):
+                continue
+            if line.startswith('='):
+                name = line[1:].strip().upper()
+                assert len(name) <= NAME_MAX, f'chapter name too long: {name}'
+                assert all(32 <= ord(c) < 96 for c in name), f'bad char in {name}'
+                chapters.append((name, []))
+            else:
+                assert chapters, 'level listed before first "= chapter" line'
+                chapters[-1][1].append(line.split()[0])   # id; rest of line = notes
+    return chapters
+
+def read_analysis_moves(path):
+    import csv
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        return {r['id']: int(r['moves']) for r in csv.DictReader(f) if r['moves']}
 
 def main():
     import argparse, math
@@ -147,40 +204,67 @@ def main():
     ap.add_argument('inputs', nargs='+')
     ap.add_argument('-o', '--output', default='src/levels.h',
                     help='header path; data goes to the matching .c file')
+    ap.add_argument('--layout', help='chapter layout file')
+    ap.add_argument('--analysis', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'analysis.csv'))
     ap.add_argument('--chapter-size', type=int, default=10)
     ap.add_argument('--unlock-ratio', type=float, default=0.7,
                     help='fraction of a chapter to clear to open the next one')
     args = ap.parse_args()
 
-    all_levels = []
-    skipped = []
+    # Every level of every input file, keyed by id
+    pool, order, skipped = {}, [], []
     for path in args.inputs:
-        raw = parse_levels(path)
-        name = os.path.basename(path)
-        for n, rows in enumerate(raw, 1):
+        tag = file_tag(path)
+        metas = read_meta(path)
+        for n, rows in enumerate(parse_levels(path), 1):
+            lid = f'{tag}#{n}'
             result = convert_grid(rows)
             if result:
-                all_levels.append(result)
+                pool[lid] = (result, metas[n - 1] if n - 1 < len(metas) else {})
+                order.append(lid)
             else:
-                w = max(len(r) for r in rows)
-                skipped.append(f"{name} #{n} ({w}x{len(rows)})")
+                skipped.append(f"{lid} ({max(len(r) for r in rows)}x{len(rows)})")
 
-    print(f"Converted {len(all_levels)} levels, skipped {len(skipped)}", file=sys.stderr)
-    for s in skipped:
-        print(f"  skipped: {s}", file=sys.stderr)
+    if args.layout:
+        chapters = read_layout(args.layout)
+        missing = [l for _, ids in chapters for l in ids if l not in pool]
+        assert not missing, f'layout references unknown/oversized levels: {missing}'
+        used = [l for _, ids in chapters for l in ids]
+        dup = {l for l in used if used.count(l) > 1}
+        assert not dup, f'levels used twice: {sorted(dup)}'
+    else:
+        chapters = [(f'CHAPTER {i // args.chapter_size + 1}', order[i:i + args.chapter_size])
+                    for i in range(0, len(order), args.chapter_size)]
+        for s in skipped:
+            print(f"  skipped: {s}", file=sys.stderr)
 
-    # Chapters: consecutive groups of --chapter-size levels
-    n = len(all_levels)
-    chapters = [(i, min(args.chapter_size, n - i)) for i in range(0, n, args.chapter_size)]
-    if len(chapters) > 1 and chapters[-1][1] < args.chapter_size // 2:
-        s0, n0 = chapters[-2]                      # fold a tiny tail into previous
-        chapters[-2:] = [(s0, n0 + chapters[-1][1])]
-    max_size = max(sz for _, sz in chapters)
+    analysis = read_analysis_moves(args.analysis)
+    levels, pars, ids, notes = [], [], [], []
+    for _, lids in chapters:
+        for lid in lids:
+            result, meta = pool[lid]
+            par = int(meta['Limit']) if meta.get('Limit', '').isdigit() else analysis.get(lid, 0)
+            levels.append(result); pars.append(par); ids.append(lid)
+            note = meta.get('Note', '').upper()
+            assert len(note) <= 30 and all(32 <= ord(c) < 96 for c in note), f'bad note for {lid}: {note}'
+            notes.append(note)
+
+    n = len(levels)
+    assert n <= 255, 'level index must fit in u8'
+    starts, st = [], 0
+    for _, lids in chapters:
+        starts.append(st); st += len(lids)
+    sizes = [len(lids) for _, lids in chapters]
+    max_size = max(sizes)
+    assert max_size <= 15, 'select screen shows at most 15 levels per chapter'
     pws = [chapter_password(c) for c in range(len(chapters))]
     assert len(set(pws)) == len(pws), 'password collision'
+    no_par = [ids[i] for i in range(n) if not pars[i]]
+    if no_par:
+        print(f"  no PAR for: {', '.join(no_par)} (run tools/analyze.py)", file=sys.stderr)
 
     offsets, data_parts, offset = [], [], 0
-    for i, (w, h, px, py, boxes, grid) in enumerate(all_levels):
+    for i, (w, h, px, py, boxes, grid) in enumerate(levels):
         entry = [w, h, px, py, boxes] + pack_nibbles(w, h, grid)
         offsets.append(offset)
         offset += len(entry)
@@ -194,30 +278,44 @@ def main():
            "// Level record: w, h, px, py, boxes, then w*h nibbles (low nibble first)",
            "extern const u8  g_level_data[];",
            "extern const u16 g_level_offsets[LEVEL_COUNT];",
+           "extern const u16 g_level_par[LEVEL_COUNT];        // 0 = no par",
            "extern const u8  g_chapter_start[CHAPTER_COUNT];",
            "extern const u8  g_chapter_size[CHAPTER_COUNT];",
            "extern const u8  g_chapter_need[CHAPTER_COUNT];   // clears to open next",
-           "extern const u8  g_chapter_pw[CHAPTER_COUNT][4];", ""]
+           "extern const u8  g_chapter_pw[CHAPTER_COUNT][4];",
+           "extern const c8* const g_chapter_name[CHAPTER_COUNT];",
+           "extern const c8* const g_level_note[LEVEL_COUNT];  // hint shown in play, or 0", ""]
 
     src = ["// Auto-generated by tools/map2c.py - do not edit",
            '#include "msxgl.h"', '#include "levels.h"', "",
            "const u8 g_level_data[] = {"]
     for i, entry in data_parts:
-        w, h = all_levels[i][0], all_levels[i][1]
-        src.append(f"    /* Level {i+1}: {w}x{h} */ " + ', '.join(f'0x{b:02X}' for b in entry) + ",")
+        w, h = levels[i][0], levels[i][1]
+        src.append(f"    /* {i:3} {ids[i]:>5} {w}x{h} */ " + ', '.join(f'0x{b:02X}' for b in entry) + ",")
     src += ["};", "", "const u16 g_level_offsets[LEVEL_COUNT] = {"]
     for j in range(0, n, 8):
         src.append("    " + ", ".join(str(o) for o in offsets[j:j+8]) + ",")
+    src += ["};", "", "const u16 g_level_par[LEVEL_COUNT] = {"]
+    for j in range(0, n, 10):
+        src.append("    " + ", ".join(str(p) for p in pars[j:j+10]) + ",")
     src += ["};", ""]
-    src.append("const u8 g_chapter_start[CHAPTER_COUNT] = { " +
-               ", ".join(str(st) for st, _ in chapters) + " };")
-    src.append("const u8 g_chapter_size[CHAPTER_COUNT] = { " +
-               ", ".join(str(sz) for _, sz in chapters) + " };")
+    src.append("const u8 g_chapter_start[CHAPTER_COUNT] = { " + ", ".join(map(str, starts)) + " };")
+    src.append("const u8 g_chapter_size[CHAPTER_COUNT] = { " + ", ".join(map(str, sizes)) + " };")
     src.append("const u8 g_chapter_need[CHAPTER_COUNT] = { " +
-               ", ".join(str(math.ceil(sz * args.unlock_ratio)) for _, sz in chapters) + " };")
+               ", ".join(str(math.ceil(sz * args.unlock_ratio)) for sz in sizes) + " };")
     src.append("const u8 g_chapter_pw[CHAPTER_COUNT][4] = {")
     for c, pw in enumerate(pws):
         src.append(f"    {{ '{pw[0]}', '{pw[1]}', '{pw[2]}', '{pw[3]}' }},  // chapter {c+1}")
+    src += ["};", "", "const c8* const g_chapter_name[CHAPTER_COUNT] = {"]
+    for name, _ in chapters:
+        src.append(f'    "{name}",')
+    src += ["};", ""]
+    for i, note in enumerate(notes):
+        if note:
+            src.append(f'static const c8 s_note{i}[] = "{note}";')
+    src.append("const c8* const g_level_note[LEVEL_COUNT] = {")
+    for j in range(0, n, 8):
+        src.append("    " + ", ".join(f"s_note{i}" if notes[i] else "0" for i in range(j, min(n, j + 8))) + ",")
     src += ["};", ""]
 
     out_h = args.output

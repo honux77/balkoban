@@ -3,10 +3,11 @@
 
 u8 g_unlocked;
 static u8 s_cleared[(LEVEL_COUNT + 7) / 8];
+static u8 s_perfect[(LEVEL_COUNT + 7) / 8];   // cleared within PAR moves
 
 void progress_init(void) {
     u8 i;
-    for (i = 0; i < sizeof(s_cleared); i++) s_cleared[i] = 0;
+    for (i = 0; i < sizeof(s_cleared); i++) s_cleared[i] = s_perfect[i] = 0;
     g_unlocked = 1;
 }
 
@@ -16,6 +17,14 @@ bool progress_is_cleared(u8 level) {
 
 void progress_set_cleared(u8 level) {
     s_cleared[level >> 3] |= (u8)(1 << (level & 7));
+}
+
+bool progress_is_perfect(u8 level) {
+    return (s_perfect[level >> 3] & (1 << (level & 7))) != 0;
+}
+
+void progress_set_perfect(u8 level) {
+    s_perfect[level >> 3] |= (u8)(1 << (level & 7));
 }
 
 u8 progress_chapter_cleared(u8 chapter) {

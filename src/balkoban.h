@@ -112,6 +112,8 @@ extern u8 g_unlocked;   // number of chapters open (>= 1)
 void progress_init(void);
 bool progress_is_cleared(u8 level);
 void progress_set_cleared(u8 level);
+bool progress_is_perfect(u8 level);
+void progress_set_perfect(u8 level);
 u8   progress_chapter_cleared(u8 chapter);
 bool progress_try_unlock(u8 chapter);   // true if chapter+1 became open now
 i8   progress_find_password(const u8* pw);  // chapter index or -1

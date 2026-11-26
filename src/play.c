@@ -102,21 +102,28 @@ static void draw_player(void) {
                   s_dir, s_frame);
 }
 
+// Status row: "01-03 MOVES 0012 PAR 0034 **"
 static void draw_moves(void) {
-    print_num(20, STATUS_ROW, s_moves, 5, false);
+    u16 par = g_level_par[g_cur_level];
+    print_num(13, STATUS_ROW, s_moves, 4, par && s_moves > par);   // yellow once over par
+    // (PAR itself is drawn once by draw_status)
 }
 
 static void draw_status(void) {
+    u16 par = g_level_par[g_cur_level];
     clear_row(STATUS_ROW);
     clear_row(STATUS_ROW + 1);
-    print_hi(1, STATUS_ROW, "STAGE");
-    print_num(7, STATUS_ROW, (u16)g_cur_chapter + 1, 2, true);
-    put_char(9, STATUS_ROW, (u8)('-' + PAT_HILITE));
-    print_num(10, STATUS_ROW, (u16)(g_cur_level - g_chapter_start[g_cur_chapter] + 1), 2, true);
-    print(14, STATUS_ROW, "MOVES");
+    print_num(1, STATUS_ROW, (u16)g_cur_chapter + 1, 2, true);
+    put_char(3, STATUS_ROW, (u8)('-' + PAT_HILITE));
+    print_num(4, STATUS_ROW, (u16)(g_cur_level - g_chapter_start[g_cur_chapter] + 1), 2, true);
+    print(7, STATUS_ROW, "MOVES");
     draw_moves();
-    if (progress_is_cleared(g_cur_level))
-        put_char(27, STATUS_ROW, (u8)('*' + PAT_HILITE));   // already cleared
+    if (par) {
+        print(18, STATUS_ROW, "PAR");
+        print_num(22, STATUS_ROW, par, 4, false);
+    }
+    if (progress_is_perfect(g_cur_level))      print_hi(27, STATUS_ROW, "**");
+    else if (progress_is_cleared(g_cur_level)) print_hi(27, STATUS_ROW, "*");
     print(1, STATUS_ROW + 1, "BS:UNDO  F1:RETRY  ESC:MENU");
 }
 
@@ -128,6 +135,8 @@ static void start_level(void) {
         for (x = 0; x < s_map_w; x++)
             draw_cell(x, y);
     draw_status();
+    if (g_level_note[g_cur_level])
+        print_center(1, g_level_note[g_cur_level], true);
     draw_player();
 }
 
@@ -275,13 +284,19 @@ static u8 next_uncleared(void) {
 // Returns true to keep playing (next level loaded), false to go to the menu
 static bool level_cleared(void) {
     u8 next;
+    u16 par = g_level_par[g_cur_level];
+    bool perfect = par && s_moves <= par;
     wait_frames(30);
     progress_set_cleared(g_cur_level);
+    if (perfect) progress_set_perfect(g_cur_level);
 
     clear_row(STATUS_ROW);
     clear_row(STATUS_ROW + 1);
-    print_center(STATUS_ROW, "STAGE CLEAR!", true);
+    print_center(STATUS_ROW, perfect ? "PERFECT!" : "STAGE CLEAR!", true);
+    if (!perfect && par)
+        print_center(STATUS_ROW + 1, "TRY FOR PAR WITH RETRY", false);
     jingle();
+    if (perfect) jingle();
 
     if (progress_try_unlock(g_cur_chapter)) {
         u8 pw[5], i;

@@ -16,9 +16,8 @@ done
 
 # Step 1: generate level data
 echo "=== Generating level data ==="
-python3 "$SCRIPT_DIR/tools/map2c.py" \
-    "$SCRIPT_DIR/maps/1 First steps - Beginner.txt" \
-    "$SCRIPT_DIR/maps/2 First steps - Advanced.txt" \
+python3 "$SCRIPT_DIR/tools/map2c.py" "$SCRIPT_DIR"/maps/*.txt \
+    --layout "$SCRIPT_DIR/maps/layout.txt" \
     -o "$SCRIPT_DIR/src/levels.h"
 
 # Step 1b: convert PNG graphics (needs Pillow in tools/.venv; gfx.h is committed)

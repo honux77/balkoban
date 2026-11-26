@@ -139,7 +139,7 @@ u8 password_run(void) {
 #define GRID_COLS   5
 #define GRID_X      7    // char x of first icon
 #define GRID_DX     5
-#define GRID_Y      4
+#define GRID_Y      5
 #define GRID_DY     5
 
 static u8 s_sel;   // cursor index within the chapter
@@ -150,6 +150,7 @@ static void select_draw_slot(u8 i, bool cursor) {
     u8 lv = g_chapter_start[g_cur_chapter] + i;
     put_metatile(x, y, progress_is_cleared(lv) ? TILE_BOX_GOAL : TILE_BOX);
     print_num(x, y + 2, (u16)i + 1, 2, cursor);
+    put_char(x + 2, y + 2, progress_is_perfect(lv) ? (u8)('*' + PAT_HILITE) : ' ');
     if (cursor)
         sprite_player((u8)((x - 2) << 3), (u8)(y << 3), DIR_RIGHT, 1);
 }
@@ -163,6 +164,7 @@ static void select_draw_chapter(void) {
     print_num(19, 1, (u16)g_cur_chapter + 1, 2, true);
     if (g_cur_chapter > 0)            print_hi(8, 1, "<");
     if (g_cur_chapter + 1 < g_unlocked) print_hi(23, 1, ">");
+    print_center(2, g_chapter_name[g_cur_chapter], false);
 
     for (i = 0; i < size; i++)
         select_draw_slot(i, i == s_sel);
