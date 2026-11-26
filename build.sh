@@ -35,6 +35,12 @@ if [ -x "$VENV_PY" ]; then
     "$VENV_PY" "$SCRIPT_DIR/tools/gfx2msx.py" -o "$SCRIPT_DIR/src/gfx.h"
 fi
 
+# Step 1c: story script + illustrations (story/ -> src/story.h, segments 4+)
+if [ -x "$VENV_PY" ]; then
+    echo "=== Generating story data ==="
+    "$VENV_PY" "$SCRIPT_DIR/tools/story2c.py"
+fi
+
 # Step 2: compile & link via MSXgl
 echo "=== Building ROM ==="
 cd "$SCRIPT_DIR"
@@ -49,7 +55,7 @@ IHX="$SCRIPT_DIR/out/balkoban.ihx"
 ROM="$SCRIPT_DIR/out/balkoban.rom"
 if [ -f "$IHX" ]; then
     echo "=== Converting IHX → ROM ==="
-    python3 "$SCRIPT_DIR/tools/ihx2rom.py" "$IHX" -o "$ROM" -s 0x4000 -l 65536 --mapper
+    python3 "$SCRIPT_DIR/tools/ihx2rom.py" "$IHX" -o "$ROM" -s 0x4000 -l 262144 --mapper
     echo "ROM: $ROM"
 else
     echo "IHX not found, build may have failed"

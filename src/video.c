@@ -31,20 +31,26 @@ static void load_font(void) {
     }
 }
 
-void video_init(void) {
-    u8 bank, i;
-    VDP_SetMode(VDP_MODE_GRAPHIC3);
-    VDP_ResetVRAMAddrMSB();   // R#14 = 0; all VRAM access below uses 16K functions
-    VDP_SetPalette(g_palette);
-    VDP_SetColor(COL_BLACK);
-    VDP_SetSpriteFlag(VDP_SPRITE_SIZE_16);
-
+// Game tiles, font and palette (also restores the screen after a story scene)
+void video_reload(void) {
+    u8 bank;
+    VDP_FillVRAM_16K(PAT_BLANK, VRAM_NT, (u16)SCR_W * SCR_H);
     for (bank = 0; bank < 3; bank++) {
         u16 b = (u16)bank << 11;
         VDP_WriteVRAM_16K(g_tile_pat, b, GFX_TILE_COUNT * 32);
         VDP_WriteVRAM_16K(g_tile_col, VRAM_CT0 + b, GFX_TILE_COUNT * 32);
     }
     load_font();
+    VDP_SetPalette(g_palette);
+}
+
+void video_init(void) {
+    u8 i;
+    VDP_SetMode(VDP_MODE_GRAPHIC3);
+    VDP_ResetVRAMAddrMSB();   // R#14 = 0; all VRAM access below uses 16K functions
+    VDP_SetColor(COL_BLACK);
+    VDP_SetSpriteFlag(VDP_SPRITE_SIZE_16);
+    video_reload();
 
     s_chr = 0xFF;
     sprite_character(0);

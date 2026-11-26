@@ -53,6 +53,7 @@ void main(void) {
     ctrl_init();
     sound_init();
     progress_init();
+    story_init();
 
     while (1) {
         switch (state) {
@@ -61,6 +62,8 @@ void main(void) {
         case STATE_SELECT:   state = select_run();   break;
         case STATE_PLAY:     state = play_run();     break;
         case STATE_MUSIC:    state = music_test_run(); break;
+        case STATE_STORY:    state = story_run();    break;
+        case STATE_GALLERY:  state = gallery_run();  break;
         default:             state = STATE_TITLE;    break;
         }
     }

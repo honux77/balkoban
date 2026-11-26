@@ -1,5 +1,6 @@
 // balkoban - title, password entry, chapter/level select
 #include "balkoban.h"
+#include "story.h"
 #include "music.h"
 
 static const c8 s_pw_alpha[] = "BCDFGHJKLMNPQRSTVWXZ";   // matches tools/map2c.py
@@ -28,10 +29,10 @@ static void demo_draw(u8 box) {
                   (box & 1) ? 0 : 2);
 }
 
-enum { TITLE_START, TITLE_PASSWORD, TITLE_MUSIC, TITLE_ITEMS };
-static const c8* const s_title_items[TITLE_ITEMS] = { "START", "PASSWORD", "MUSIC TEST" };
+enum { TITLE_START, TITLE_PASSWORD, TITLE_STORY, TITLE_MUSIC, TITLE_ITEMS };
+static const c8* const s_title_items[TITLE_ITEMS] = { "START", "PASSWORD", "STORY", "MUSIC TEST" };
 #define TITLE_MENU_X  12
-#define TITLE_MENU_Y  11
+#define TITLE_MENU_Y  10
 
 u8 title_run(void) {
     u8 sel = 0, timer = 0, box = 2, i;
@@ -77,8 +78,13 @@ u8 title_run(void) {
             SFX_OK();
             if (sel == TITLE_PASSWORD) return STATE_PASSWORD;
             if (sel == TITLE_MUSIC)    return STATE_MUSIC;
+            if (sel == TITLE_STORY)    return STATE_GALLERY;
             g_cur_chapter = g_unlocked - 1;
             g_cur_level = 0xFF;   // let select pick a level
+            if (!story_seen(SCENE_PROLOGUE)) {
+                g_story_next = SCENE_PROLOGUE;
+                return STATE_STORY;
+            }
             return STATE_SELECT;
         }
     }

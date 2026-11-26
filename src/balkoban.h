@@ -57,6 +57,7 @@
 //=============================================================================
 
 void video_init(void);
+void video_reload(void);                          // tiles, font, palette after a story scene
 void cls(void);
 void put_char(u8 x, u8 y, u8 pat);
 void print(u8 x, u8 y, const c8* str);          // white
@@ -140,6 +141,8 @@ enum {
     STATE_SELECT,
     STATE_PLAY,
     STATE_MUSIC,
+    STATE_STORY,
+    STATE_GALLERY,
 };
 
 extern u8 g_cur_chapter;
@@ -155,3 +158,11 @@ extern u8 g_sol_buf[];     // packed solution, 2 bits per move (0 U, 1 R, 2 D, 3
 u16 solution_load(u8 level);   // main.c (segment 0); returns the move count
 void seg_copy(u8 seg, const u8* src, u8* dst, u16 n);   // main.c (segment 0)
 u8 play_run(void);       // play.c
+
+// story.c - illustrated scenes (prologue, interludes, ending)
+extern u8 g_story_next;  // scene for STATE_STORY, 0xFF = none
+void story_init(void);
+bool story_seen(u8 scene);
+void story_play(u8 scene);
+u8 story_run(void);
+u8 gallery_run(void);    // replay scenes already seen

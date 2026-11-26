@@ -1,5 +1,6 @@
 // balkoban - play field: level load, moves, undo, pause menu, clear sequence
 #include "balkoban.h"
+#include "story.h"
 #include "music.h"
 
 #define UNDO_MAX      250
@@ -331,6 +332,11 @@ static bool level_cleared(void) {
         print_center(STATUS_ROW + 1, "TRY FOR PAR WITH RETRY", false);
     celebrate(perfect ? SONG_PERFECT : SONG_CLEAR);
 
+    if (g_cur_chapter == CHAPTER_COUNT - 1 && !story_seen(SCENE_ENDING) &&
+        progress_chapter_cleared(g_cur_chapter) >= g_chapter_need[g_cur_chapter]) {
+        g_story_next = SCENE_ENDING;
+        return false;
+    }
     if (progress_try_unlock(g_cur_chapter)) {
         u8 pw[5], i;
         for (i = 0; i < 4; i++) pw[i] = g_chapter_pw[g_cur_chapter + 1][i];
@@ -345,6 +351,8 @@ static bool level_cleared(void) {
         music_play(SONG_SELECT);
         do { Halt(); ctrl_update(); } while (!(g_pressed & BTN_OK));
         ctrl_wait_release();
+        if (!story_seen(g_cur_chapter + 1))   // interlude after chapter N = scene N
+            g_story_next = g_cur_chapter + 1;
         return false;   // back to level select to show the new chapter
     }
     wait_frames(40);
@@ -478,7 +486,8 @@ u8 play_run(void) {
                 draw_player();
                 draw_moves();
                 if (!s_boxes) {
-                    if (!level_cleared()) return STATE_SELECT;
+                    if (!level_cleared())
+                        return g_story_next != 0xFF ? STATE_STORY : STATE_SELECT;
                     continue;
                 }
             } else {
