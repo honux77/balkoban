@@ -55,7 +55,7 @@ IHX="$SCRIPT_DIR/out/balkoban.ihx"
 ROM="$SCRIPT_DIR/out/balkoban.rom"
 if [ -f "$IHX" ]; then
     echo "=== Converting IHX → ROM ==="
-    python3 "$SCRIPT_DIR/tools/ihx2rom.py" "$IHX" -o "$ROM" -s 0x4000 -l 262144 --mapper
+    python3 "$SCRIPT_DIR/tools/ihx2rom.py" "$IHX" -o "$ROM" -s 0x4000 -l 1048576 --mapper
     echo "ROM: $ROM"
 else
     echo "IHX not found, build may have failed"

@@ -57,7 +57,7 @@
 //=============================================================================
 
 void video_init(void);
-void video_reload(void);                          // tiles, font, palette after a story scene
+void video_reload(void);                          // tiles, font, palette (SCREEN 4)
 void cls(void);
 void put_char(u8 x, u8 y, u8 pat);
 void print(u8 x, u8 y, const c8* str);          // white

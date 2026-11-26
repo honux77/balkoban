@@ -35,7 +35,7 @@ Machine = "2";
 // Output format: 64KB ASCII16 MegaROM. Segments 0-1 = main program at
 // 4000h-BFFFh; extra data segments live in src/balkoban_s<N>_b1.c (bank 1 = 8000h)
 Target = "ROM_ASCII16";
-ROMSize = 256;
+ROMSize = 1024;
 ProjSegments = "src/balkoban";
 
 // Don't auto-run after build (no emulator path set)

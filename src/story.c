@@ -1,25 +1,27 @@
-// balkoban - story scenes: illustration (top 256x128) + Korean text box
+// balkoban - story scenes: illustration + Korean text box in SCREEN 7
 //
-// Screen during a scene (SCREEN 4, every cell has its own pattern):
-//   rows  0-15  banks 0-1  illustration, loaded from ROM segment ILL_SEG0+
-//   rows 16-23  bank 2     256x64 bitmap text box; glyphs are drawn into the
-//                          pattern table pixel by pixel
-// The game's tiles and font are reloaded by video_reload() afterwards.
+// Screen during a scene (SCREEN 7 = GRAPHIC6, 512x212, 4 bits per pixel,
+// 256 bytes per line, page 0 at VRAM 0000h):
+//   lines   0-151  illustration, copied from ROM segments ILL_SEG0+
+//   lines 152-211  text box; text is drawn in 256-px units, one byte (two
+//                  SCREEN 7 pixels of the same colour) per font pixel
+// The game's SCREEN 4 setup is rebuilt by video_init() afterwards.
 #define STORY_TABLES
 #include "balkoban.h"
 #include "story.h"
 #include "music.h"
 
-#define VPOKE(addr, val)  VDP_Poke_16K((val), (u16)(addr))
-
-#define BOX_PAT     0x1000u              // bank 2 pattern table
-#define BOX_COL     (VRAM_CT0 + 0x1000u) // bank 2 colour table
-#define BOX_X       12                   // left margin (px)
-#define NAME_Y      2                    // speaker name, yellow
-#define TEXT_Y      18                   // first text line
+#define BOX_Y       ILL_LINES            // first line of the text box
+#define BOX_LINES   (212 - ILL_LINES)
+#define BOX_X       12                   // left margin (bytes = 256-px units)
+#define NAME_Y      3                    // speaker name, yellow (box-relative)
+#define TEXT_Y      19                   // first text line
 #define LINE_H      14
 #define TYPE_FRAMES 2                    // frames per glyph while typing
-#define PROMPT_ADDR (BOX_PAT + 7 * 256 + 30 * 8 + 1)   // "next page" mark
+#define PROMPT_X    244                  // "next page" mark
+#define PROMPT_Y    (BOX_Y + 52)
+#define FILL(c)     ((u8)(((c) << 4) | (c)))
+#define VA(x, y) ((u16)((u16)(y) << 8) + (x))
 
 #define OP_BGM   0xF0
 #define OP_ILL   0xF1
@@ -90,15 +92,14 @@ static bool frame(void) {
 }
 
 //-----------------------------------------------------------------------------
-// Illustration
+// Illustration: image i is ILL_BYTES long, stored from segment ILL_SEG0 on
 
 static void load_ill(u8 i) {
-    u8 seg = ILL_SEG0 + (i >> 1);
-    const u8* src = g_ill_data[i];
+    u32 off = (u32)i * ILL_BYTES;
     u16 k;
-    for (k = 0; k < ILL_BYTES; k += 256) {
-        seg_copy(seg, src + k, s_buf, 256);
-        VDP_WriteVRAM_16K(s_buf, k < 4096 ? k : VRAM_CT0 + (k - 4096), 256);
+    for (k = 0; k < ILL_LINES; k++, off += 256) {
+        seg_copy(ILL_SEG0 + (u8)(off >> 14), (const u8*)(0x8000u + ((u16)off & 0x3FFFu)), s_buf, 256);
+        VDP_WriteVRAM_128K(s_buf, VA(0, k), 0, 256);
     }
     seg_copy(STORY_SEG, g_ill_pal + (u16)i * 32, s_pal, 32);
 }
@@ -107,44 +108,24 @@ static void load_ill(u8 i) {
 // Text box
 
 static void box_clear(void) {
-    VDP_FillVRAM_16K(0, BOX_PAT, 2048);
+    VDP_FillVRAM_128K(FILL(STORY_COL_BG), VA(0, BOX_Y), 0, (u16)BOX_LINES * 256);
 }
 
-static void box_colours(void) {
-    u8 cy, l, i;
-    for (cy = 0; cy < 8; cy++) {
-        for (l = 0; l < 8; l++) {
-            u8 py = (u8)(cy * 8 + l);
-            u8 fg = (py >= NAME_Y && py < NAME_Y + GLYPH_ROWS) ? STORY_COL_NAME : STORY_COL_TEXT;
-            s_buf[l] = (u8)((fg << 4) | STORY_COL_BG);
-        }
-        for (i = 8; i != 0; i++) s_buf[i] = s_buf[i & 7];   // 8..255
-        VDP_WriteVRAM_16K(s_buf, BOX_COL + (u16)cy * 256, 256);
-    }
-}
-
-// OR a glyph into the box bitmap at pixel (x, y); returns its advance
-static u8 draw_glyph(u16 g, u8 x, u8 y) {
-    u8 r, sh = x & 7;
+// Draw a glyph at (x, y) (box-relative, 256-px units); returns its advance.
+// Each row writes the glyph's full advance, so glyphs must go left to right.
+static u8 draw_glyph(u16 g, u8 x, u8 y, u8 col) {
+    u8 r, b, adv = g_glyph_width[g];
+    u8 fg = FILL(col), bg = FILL(STORY_COL_BG);
     const u8* p = s_glyph;
     seg_copy(STORY_SEG, g_glyph_bits + g * (GLYPH_ROWS * 2), s_glyph, GLYPH_ROWS * 2);
     for (r = 0; r < GLYPH_ROWS; r++, p += 2) {
-        u8 b0 = p[0], b1 = p[1];
-        u8 py = y + r;
-        u16 addr;
-        u8 c;
-        if (!(b0 | b1)) continue;
-        addr = BOX_PAT + (u16)(py >> 3) * 256 + (x & 0xF8) + (py & 7);
-        c = b0 >> sh;
-        if (c) VPOKE(addr, VDP_Peek_16K(addr) | c);
-        c = sh ? (u8)((b0 << (8 - sh)) | (b1 >> sh)) : b1;
-        if (c) VPOKE(addr + 8, VDP_Peek_16K(addr + 8) | c);
-        if (sh) {
-            c = (u8)(b1 << (8 - sh));
-            if (c) VPOKE(addr + 16, VDP_Peek_16K(addr + 16) | c);
-        }
+        u16 bits = ((u16)p[0] << 8) | p[1];
+        if (!bits) continue;
+        for (b = 0; b < adv; b++, bits <<= 1)
+            s_buf[b] = (bits & 0x8000) ? fg : bg;
+        VDP_WriteVRAM_128K(s_buf, VA(x, BOX_Y + y + r), 0, adv);
     }
-    return g_glyph_width[g];
+    return adv;
 }
 
 // Next glyph id at s_pc, or an opcode (>= 0xF0) as is
@@ -156,9 +137,11 @@ static u16 next_code(void) {
 }
 
 static void prompt(bool on) {
-    VPOKE(PROMPT_ADDR,     on ? 0xF8 : 0);
-    VPOKE(PROMPT_ADDR + 1, on ? 0x70 : 0);
-    VPOKE(PROMPT_ADDR + 2, on ? 0x20 : 0);
+    static const u8 w[3] = { 5, 3, 1 };
+    u8 r, i, c = on ? FILL(STORY_COL_TEXT) : FILL(STORY_COL_BG);
+    for (r = 0; r < 3; r++)
+        for (i = 0; i < w[r]; i++)
+            VDP_Poke_128K(c, VA(PROMPT_X + r + i, PROMPT_Y + r), 0);
 }
 
 // Show one page (s_pc just after OP_PAGE)
@@ -169,11 +152,11 @@ static void run_page(void) {
 
     box_clear();
     while ((c = next_code()) != OP_NL)          // speaker name
-        x += draw_glyph(c, x, NAME_Y);
+        x += draw_glyph(c, x, NAME_Y, STORY_COL_NAME);
     x = BOX_X;
     while ((c = next_code()) != OP_WAIT) {
         if (c == OP_NL) { x = BOX_X; y += LINE_H; continue; }
-        x += draw_glyph(c, x, y);
+        x += draw_glyph(c, x, y, STORY_COL_TEXT);
         if (!fast)
             for (t = 0; t < TYPE_FRAMES; t++)
                 if (frame()) fast = true;
@@ -191,17 +174,20 @@ static void run_page(void) {
 //-----------------------------------------------------------------------------
 
 static void screen_setup(void) {
-    u8 row, i;
-    sprite_hide();
+    u8 i;
     for (i = 0; i < 32; i++) s_pal[i] = 0;
-    VDP_SetPalette(s_pal);                       // black while loading
-    for (row = 0; row < SCR_H; row++) {
-        for (i = 0; i < 32; i++) s_buf[i] = (u8)(((row & 7) << 5) | i);
-        VDP_WriteVRAM_16K(s_buf, VRAM_NT + (u16)row * 32, 32);
-    }
-    box_clear();
-    box_colours();
-    VDP_FillVRAM_16K(0, 0, 4096);                // blank illustration
+    VDP_SetPalette(s_pal);                       // black while switching
+    VDP_SetMode(VDP_MODE_GRAPHIC6);
+    VDP_SetLineCount(VDP_LINE_212);
+    VDP_EnableSprite(false);
+    VDP_SetColor(STORY_COL_BG);
+    VDP_FillVRAM_128K(FILL(STORY_COL_BG), 0, 0, VA(0, 212));
+}
+
+static void screen_restore(void) {
+    VDP_SetLineCount(VDP_LINE_192);
+    VDP_EnableSprite(true);
+    video_init();
 }
 
 void story_play(u8 scene) {
@@ -235,7 +221,7 @@ void story_play(u8 scene) {
     }
     fade(false);
     ctrl_wait_release();
-    video_reload();
+    screen_restore();
 }
 
 //-----------------------------------------------------------------------------
