@@ -6,13 +6,29 @@
 
 항상 모든 컷에는 여주인공을 다양한 패션으로 넣어 주는 걸 원칙으로 한다.
 동급생 2와 같은 PC-9801 미연시 일러스트 스타일의 그림과 연출
-가능하다면 일러스트마다 약간 성적인 표현, 노출이 있는 편이 좋음
-남주인공은 뒷모습만 보이지 않는 등, 주로 얼굴을 가림
-여자 주인공 - 160 초반, 날씬하고 운동으로 다져진 미인 체격, 쌍거풀, 입이 약간 큰 편, 반곱슬 단발, 10대 후반 ~ 20대 초반으로 젊고 귀엽게 묘사
+가능하다면 일러스트마다 약간의 노출이 있는 편이 좋음, 단 캐릭터의 몸매는 지나치게 과하지 않고 건강한 느낌으로 그릴 것
+남주인공은 뒷모습만 보이는 등, 다양한 방식으로 주로 얼굴을 가림2
+여자 주인공 - 160 초반, 날씬하고 운동으로 다져진 전형적인 미소녀 얼굴 및 몸매, 쌍거풀, 입이 약간 큰 편, 긴 생머리, 10대 후반 ~ 20대 초반으로 젊고 귀엽게 묘사
 남주 - 175, 중간 체격, 날씬한 근육질, 여자 주인공과 비슷한 헤어스타일, 조금 짧음
 
 해상도를 고려해 너무 복잡하지 않게 가급적 단순한 색상과 선을 사용할 것 
 미연시 느낌으로 배경과 전면에  캐릭터를 강조해서 그릴 것 
+
+Retro 1980s–1990s Japanese anime and shojo manga illustration aesthetic.
+
+Traditional hand-painted illustration using a delicate combination of watercolor, soft pastel, and colored pencils. Visible paper texture, subtle brush strokes, gentle pigment bleeding, and layered translucent colors.
+
+Elegant and delicate pencil linework, soft flowing contours, expressive large sparkling eyes, fine eyelashes, naturally flowing voluminous hair, and charming romantic facial expressions.
+
+Soft translucent skin with warm pink undertones, delicate blush, and subtle multi-layered pastel shading. Avoid harsh shadows and strong contrast.
+
+A muted pastel color palette featuring warm ivory, dusty pink, pale yellow, powder blue, lavender, and soft turquoise.
+
+Dreamy diffused lighting, nostalgic atmosphere, poetic emotional expression, and the warmth of traditional analog illustration.
+
+Authentic hand-painted appearance, organic imperfections, textured watercolor washes, and subtle colored-pencil details.
+
+A beautiful blend of classic Japanese theatrical anime aesthetics and romantic shojo manga illustration.
 
 ## 규격
 

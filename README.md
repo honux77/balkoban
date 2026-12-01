@@ -51,6 +51,10 @@ openmsx -machine MSX2 -cart balkoban.rom -romtype ASCII16
 | 스토리: 다음 페이지 / 빨리 넘기기 | A | Space, Return |
 | 스토리: 장면 건너뛰기 | B | Esc |
 
+### 치트
+
+일시정지 메뉴가 열린 상태에서 **↑ ↑ ↓ ↓ ← → ← →** 를 입력하면 효과음과 함께 메뉴에 `SOLVE`가 나타납니다. `SOLVE`를 고르면 현재 레벨을 자동으로 풉니다. 한 번 켜면 전원을 끌 때까지 유지됩니다.
+
 ## 빌드
 
 필요한 것:

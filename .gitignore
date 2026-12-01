@@ -16,3 +16,6 @@ story/ill/*.png
 tiles/Sokoban - Free TIleset/*.png
 # scratch files; tmp/imagegen is kept in S3 (tools/assets.sh)
 tmp/
+# illustration drafts and reference art (kept in S3, not git)
+story/ill/*/
+story/*.png
