@@ -18,6 +18,7 @@ done
 echo "=== Generating level data ==="
 python3 "$SCRIPT_DIR/tools/map2c.py" "$SCRIPT_DIR"/maps/*.txt \
     --layout "$SCRIPT_DIR/maps/layout.txt" \
+    --unlock-ratio 0.5 \
     -o "$SCRIPT_DIR/src/levels.h"
 
 # Step 1a: auto-solve data (tools/solutions.txt -> ROM segment 2)

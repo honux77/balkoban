@@ -388,7 +388,6 @@ static void auto_solve(void) {
     clear_row(STATUS_ROW + 1);
     print(1, STATUS_ROW + 1, "AUTO SOLVE  ANY BUTTON:STOP");
     ctrl_wait_release();
-    s_slide_px = 8;                                   // twice as fast
     for (i = 0; i < n; i++) {
         u8 d = (g_sol_buf[i >> 2] >> ((i & 3) << 1)) & 3;
         i8 dx = 0, dy = 0;
@@ -405,7 +404,6 @@ static void auto_solve(void) {
         if (g_pressed) break;
         Halt();
     }
-    s_slide_px = 4;
     s_frame = 1;
     draw_player();
     if (!s_boxes) {

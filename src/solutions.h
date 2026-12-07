@@ -2,7 +2,7 @@
 #pragma once
 
 #define SOL_SEG        2      // ROM segment holding the solutions
-#define SOL_MAX_BYTES  125    // longest packed solution
+#define SOL_MAX_BYTES  121    // longest packed solution
 
 // These live in segment SOL_SEG: only valid inside solution_load()
 extern const u16 g_sol_offset[];
