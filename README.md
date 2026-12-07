@@ -73,6 +73,7 @@ tools/.venv/bin/pip install pillow numpy
 ```
 ./build.sh          # out/balkoban.rom
 ./build.sh run      # 빌드 후 openMSX 실행
+./run.sh            # 빌드 없이 마지막 ROM을 openMSX로 실행
 ```
 
 `build.sh`는 레벨, 풀이, 음악, 그래픽, 스토리 데이터를 차례로 만든 뒤 MSXgl로 링크합니다. 가상환경이나 원본 그림이 없으면 해당 변환을 건너뛰고, 커밋된 변환 결과로 빌드합니다. 그래서 저장소만 받아도 완성된 게임이 빌드됩니다.

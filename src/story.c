@@ -140,11 +140,15 @@ static u8 draw_glyph(u16 g, u8 x, u8 y, u8 col) {
     return adv;
 }
 
-// Next glyph id at s_pc, or an opcode (>= 0xF0) as is
+// Next glyph id at s_pc, or an opcode as CODE(op). Opcodes get a 0xFF high
+// byte so they never equal a two-byte glyph id (ids 0xF0-0xFF are real glyphs).
+#define CODE(op) (0xFF00u | (op))
 static u16 next_code(void) {
     u8 b = *s_pc++;
     if (b >= 0xE0 && b < 0xF0)
         return ((u16)(b & 0x0F) << 8) | *s_pc++;
+    if (b >= 0xF0)
+        return CODE(b);
     return b;
 }
 
@@ -163,11 +167,11 @@ static void run_page(void) {
     u16 c;
 
     box_clear();
-    while ((c = next_code()) != OP_NL)          // speaker name
+    while ((c = next_code()) != CODE(OP_NL))        // speaker name
         x += draw_glyph(c, x, NAME_Y, STORY_COL_NAME);
     x = BOX_X;
-    while ((c = next_code()) != OP_WAIT) {
-        if (c == OP_NL) { x = BOX_X; y += LINE_H; continue; }
+    while ((c = next_code()) != CODE(OP_WAIT)) {
+        if (c == CODE(OP_NL)) { x = BOX_X; y += LINE_H; continue; }
         x += draw_glyph(c, x, y, STORY_COL_TEXT);
         if (!fast)
             for (t = 0; t < TYPE_FRAMES; t++)

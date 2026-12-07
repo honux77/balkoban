@@ -13,8 +13,8 @@ const u16 g_note_period[96] = {
     27, 25, 24, 22, 21, 20, 19, 18, 17, 16, 15, 14,
 };
 
-const u16 g_song_offset[SONG_COUNT] = { 0, 330, 820, 1262, 2476, 3628, 4172, 5404, 5472, 5556, 6528, 7000, 7378 };
-const u16 g_song_size[SONG_COUNT] = { 330, 490, 442, 1214, 1152, 544, 1232, 68, 84, 972, 472, 378, 484 };
+const u16 g_song_offset[SONG_COUNT] = { 0, 330, 820, 1262, 2476, 3628, 4172, 5404, 5472, 5556, 6528, 7000, 7378, 7862 };
+const u16 g_song_size[SONG_COUNT] = { 330, 490, 442, 1214, 1152, 544, 1232, 68, 84, 972, 472, 378, 484, 1002 };
 const u16 g_song_chan[SONG_COUNT][3] = {
     { 0, 36, 202 },
     { 0, 260, 358 },
@@ -29,6 +29,7 @@ const u16 g_song_chan[SONG_COUNT][3] = {
     { 0, 196, 276 },
     { 0, 260, 342 },
     { 0, 260, 352 },
+    { 0, 388, 746 },
 };
 
 const c8* const g_song_name[SONG_COUNT] = {
@@ -45,4 +46,5 @@ const c8* const g_song_name[SONG_COUNT] = {
     "STRAWBERRY MILK",
     "UNSPOKEN",
     "MOONLIT CITY",
+    "SUMMER SHORE",
 };

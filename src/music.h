@@ -14,7 +14,8 @@
 #define SONG_TENDER     10
 #define SONG_BLUE       11
 #define SONG_ENDING     12
-#define SONG_COUNT     13
+#define SONG_BEACH      13
+#define SONG_COUNT     14
 
 #define MUSIC_SEG       3      // ROM segment holding the song data
 #define MUSIC_MAX_BYTES 1232   // biggest song (RAM play buffer)
