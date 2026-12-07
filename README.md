@@ -13,14 +13,14 @@ MSX2용 소코반 게임입니다. 물류센터 아르바이트생 두 명이 �
 - **음악:** PSG 3채널 BGM 13곡. 타이틀의 **MUSIC TEST**에서 들을 수 있습니다.
 - **편의 기능:** 무제한 되돌리기, 길게 눌러 다시 하기, 미끄러지는 이동 연출, 챕터별 바닥 색.
 
-| 스테이지 선택 | 플레이 |
-|---|---|
-| ![스테이지 선택](docs/screenshots/select.png) | ![플레이](docs/screenshots/play.png) |
+| 스테이지 선택 | 플레이 | STORY MODE |
+|---|---|---|
+| ![스테이지 선택](docs/screenshots/select.png) | ![플레이](docs/screenshots/play.png) | ![스토리 모드](docs/screenshots/storymode.png) |
 
-| 스토리 | STORY MODE |
+| 스토리 | |
 |---|---|
-| ![1장 첫 출근](docs/screenshots/ch01.png) | ![스토리 모드](docs/screenshots/storymode.png) |
-| ![7장 엇갈림](docs/screenshots/ch07.png) | ![엔딩](docs/screenshots/end4.png) |
+| ![1장 첫 출근](docs/screenshots/ch01.png) | ![7장 엇갈림](docs/screenshots/ch07.png) |
+| ![엔딩](docs/screenshots/end4.png) | ![에필로그](docs/screenshots/end5.png) |
 
 ## 바로 플레이
 
