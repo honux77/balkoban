@@ -29,20 +29,22 @@ static void demo_draw(u8 box) {
                   (box & 1) ? 0 : 2);
 }
 
-enum { TITLE_START, TITLE_PASSWORD, TITLE_STORY, TITLE_MUSIC, TITLE_ITEMS };
-static const c8* const s_title_items[TITLE_ITEMS] = { "START", "PASSWORD", "STORY MODE", "MUSIC TEST" };
+// STORY MODE is last so it can stay hidden until the hidden code is entered
+enum { TITLE_START, TITLE_PASSWORD, TITLE_MUSIC, TITLE_STORY, TITLE_ITEMS };
+static const c8* const s_title_items[TITLE_ITEMS] = { "START", "PASSWORD", "MUSIC TEST", "STORY MODE" };
 #define TITLE_MENU_X  12
 #define TITLE_MENU_Y  10
 #define PENGUIN_X     200   // pixels: right of the BALKOBAN logo (chars 8-23, rows 3-4)
 #define PENGUIN_Y     24
 
 // Hidden code typed on the title screen: up up down down left right left right
-// (unlocks SOLVE in the pause menu until power off)
+// (unlocks STORY MODE here and SOLVE in the pause menu until power off)
 static const u8 s_code[8] = { BTN_UP, BTN_UP, BTN_DOWN, BTN_DOWN,
                               BTN_LEFT, BTN_RIGHT, BTN_LEFT, BTN_RIGHT };
 
 u8 title_run(void) {
     u8 sel = 0, timer = 0, box = 2, i, code_pos = 0;
+    u8 items = g_cheat ? TITLE_ITEMS : TITLE_STORY;
     bool redraw = true;
 
     cls();
@@ -59,7 +61,7 @@ u8 title_run(void) {
 
     while (1) {
         if (redraw) {
-            for (i = 0; i < TITLE_ITEMS; i++) {
+            for (i = 0; i < items; i++) {
                 u8 y = TITLE_MENU_Y + i * 2;
                 put_char(TITLE_MENU_X - 2, y, sel == i ? (u8)('>' + PAT_HILITE) : ' ');
                 if (sel == i) print_hi(TITLE_MENU_X, y, s_title_items[i]);
@@ -88,13 +90,15 @@ u8 title_run(void) {
                 code_pos = 0;
                 if (!g_cheat) {
                     g_cheat = true;
+                    items = TITLE_ITEMS;
+                    redraw = true;
                     sound_play(30, 15, 30);      // a high "ding"
                     sprite_penguin(PENGUIN_X, PENGUIN_Y);
                 }
             }
         }
         if ((g_pressed & BTN_UP) && sel > 0)               { sel--; redraw = true; SFX_CURSOR(); }
-        if ((g_pressed & BTN_DOWN) && sel < TITLE_ITEMS - 1) { sel++; redraw = true; SFX_CURSOR(); }
+        if ((g_pressed & BTN_DOWN) && sel < items - 1) { sel++; redraw = true; SFX_CURSOR(); }
         if (g_pressed & BTN_OK) {
             SFX_OK();
             if (sel == TITLE_PASSWORD) return STATE_PASSWORD;
