@@ -66,6 +66,7 @@ void video_init(void) {
 void cls(void) {
     VDP_FillVRAM_16K(PAT_BLANK, VRAM_NT, (u16)SCR_W * SCR_H);
     sprite_hide();
+    sprite_penguin_hide();
     s_big_next = PAT_BIG;
 }
 
@@ -194,6 +195,46 @@ void sprite_box(u8 x, u8 y) {
 
 void sprite_box_hide(void) {
     VPOKE(VRAM_SAT + GFX_SPR_LAYERS * 4, 0xD8);
+}
+
+// Title-screen penguin (shown once the hidden code is entered). It borrows
+// the crate's SAT entries 3..5 and their colour lines, and takes the three
+// 16x16 patterns after the crate. Layers: body, white, orange.
+#define PENGUIN_PAT  (BOX_SPR_PAT + 3)
+static const u8 s_penguin_pat[96] = {
+    // body
+    0x03, 0x0F, 0x19, 0x19, 0x3E, 0x3C, 0x38, 0x70, 0xE0, 0xD0, 0x90, 0x10, 0x18, 0x0C, 0x00, 0x00,
+    0xC0, 0xF0, 0x98, 0x98, 0x7C, 0x3C, 0x1C, 0x0E, 0x07, 0x0B, 0x09, 0x08, 0x18, 0x30, 0x00, 0x00,
+    // white
+    0x00, 0x00, 0x06, 0x04, 0x00, 0x00, 0x07, 0x0F, 0x1F, 0x0F, 0x0F, 0x0F, 0x07, 0x03, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x40, 0x00, 0x00, 0xE0, 0xF0, 0xF8, 0xF0, 0xF0, 0xF0, 0xE0, 0xC0, 0x00, 0x00,
+    // orange
+    0x00, 0x00, 0x00, 0x00, 0x01, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0E, 0x1E,
+    0x00, 0x00, 0x00, 0x00, 0x80, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x70, 0x78,
+};
+static const u8 s_penguin_col[3] = { 2, COL_WHITE, COL_ORANGE };   // 2 = slate blue
+static bool s_penguin;
+
+void sprite_penguin(u8 x, u8 y) {
+    u8 i;
+    u16 sat = VRAM_SAT + GFX_SPR_LAYERS * 4;
+    VDP_WriteVRAM_16K(s_penguin_pat, VRAM_SPT + PENGUIN_PAT * 32, sizeof(s_penguin_pat));
+    for (i = 0; i < 3; i++) {
+        VDP_FillVRAM_16K(s_penguin_col[i], VRAM_SCT + (GFX_SPR_LAYERS + i) * 16, 16);
+        VPOKE(sat++, (u8)(y - 1));
+        VPOKE(sat++, x);
+        VPOKE(sat++, (u8)((PENGUIN_PAT + i) << 2));
+        VPOKE(sat++, 0);
+    }
+    VPOKE(sat, 0xD8);
+    s_penguin = true;
+}
+
+void sprite_penguin_hide(void) {
+    if (!s_penguin) return;
+    s_penguin = false;
+    sprite_box_hide();
+    VDP_WriteVRAM_16K(g_box_spr_col, VRAM_SCT + GFX_SPR_LAYERS * 16, sizeof(g_box_spr_col));
 }
 
 //-----------------------------------------------------------------------------

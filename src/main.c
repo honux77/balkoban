@@ -11,7 +11,7 @@
 u8 g_cur_chapter;
 u8 g_cur_level;
 u8 g_frame_count;
-bool g_cheat;                    // auto-solve unlocked (hidden code in the pause menu)
+bool g_cheat;                    // auto-solve unlocked (hidden code on the title screen)
 u8 g_sol_buf[SOL_MAX_BYTES];
 
 // Copy one level's packed solution from ROM segment SOL_SEG into g_sol_buf.

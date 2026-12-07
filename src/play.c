@@ -238,12 +238,8 @@ enum { PAUSE_CONTINUE, PAUSE_RETRY, PAUSE_LEVELS, PAUSE_SOLVE, PAUSE_COUNT };
 static const c8* const s_pause_items[PAUSE_COUNT] = { "CONTINUE", "RETRY", "LEVELS", "SOLVE" };
 static const u8 s_pause_x[PAUSE_COUNT] = { 2, 12, 19, 26 };
 
-// Hidden code typed in the pause menu: up up down down left right left right
-static const u8 s_code[8] = { BTN_UP, BTN_UP, BTN_DOWN, BTN_DOWN,
-                              BTN_LEFT, BTN_RIGHT, BTN_LEFT, BTN_RIGHT };
-
 static u8 pause_menu(void) {
-    u8 sel = PAUSE_CONTINUE, i, code_pos = 0;
+    u8 sel = PAUSE_CONTINUE, i;
     u8 items = g_cheat ? PAUSE_COUNT : PAUSE_SOLVE;
     bool redraw = true;
     ctrl_wait_release();
@@ -260,17 +256,6 @@ static u8 pause_menu(void) {
         }
         Halt();
         ctrl_update();
-        if (g_pressed & BTN_DIRS) {
-            u8 d = g_pressed & BTN_DIRS;
-            if (d == s_code[code_pos]) code_pos++;
-            else code_pos = (d == s_code[0]) ? 1 : 0;
-            if (code_pos == 8 && !g_cheat) {
-                g_cheat = true;
-                items = PAUSE_COUNT;
-                sound_play(30, 15, 30);          // a high "ding"
-                redraw = true;
-            }
-        }
         if ((g_pressed & BTN_LEFT) && sel > 0)         { sel--; redraw = true; SFX_CURSOR(); }
         if ((g_pressed & BTN_RIGHT) && sel < items - 1) { sel++; redraw = true; SFX_CURSOR(); }
         if (g_pressed & BTN_OK)   { SFX_OK(); break; }

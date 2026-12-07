@@ -33,9 +33,16 @@ enum { TITLE_START, TITLE_PASSWORD, TITLE_STORY, TITLE_MUSIC, TITLE_ITEMS };
 static const c8* const s_title_items[TITLE_ITEMS] = { "START", "PASSWORD", "STORY MODE", "MUSIC TEST" };
 #define TITLE_MENU_X  12
 #define TITLE_MENU_Y  10
+#define PENGUIN_X     200   // pixels: right of the BALKOBAN logo (chars 8-23, rows 3-4)
+#define PENGUIN_Y     24
+
+// Hidden code typed on the title screen: up up down down left right left right
+// (unlocks SOLVE in the pause menu until power off)
+static const u8 s_code[8] = { BTN_UP, BTN_UP, BTN_DOWN, BTN_DOWN,
+                              BTN_LEFT, BTN_RIGHT, BTN_LEFT, BTN_RIGHT };
 
 u8 title_run(void) {
-    u8 sel = 0, timer = 0, box = 2, i;
+    u8 sel = 0, timer = 0, box = 2, i, code_pos = 0;
     bool redraw = true;
 
     cls();
@@ -48,6 +55,7 @@ u8 title_run(void) {
     print(2, 20, "LEVELS JORDI DOMENECH ET AL.");
     print_center(22, "2026 HONUX", false);
     demo_draw(box);
+    if (g_cheat) sprite_penguin(PENGUIN_X, PENGUIN_Y);
 
     while (1) {
         if (redraw) {
@@ -72,6 +80,19 @@ u8 title_run(void) {
             }
         }
 
+        if (g_pressed & BTN_DIRS) {
+            u8 d = g_pressed & BTN_DIRS;
+            if (d == s_code[code_pos]) code_pos++;
+            else code_pos = (d == s_code[0]) ? 1 : 0;
+            if (code_pos == 8) {
+                code_pos = 0;
+                if (!g_cheat) {
+                    g_cheat = true;
+                    sound_play(30, 15, 30);      // a high "ding"
+                    sprite_penguin(PENGUIN_X, PENGUIN_Y);
+                }
+            }
+        }
         if ((g_pressed & BTN_UP) && sel > 0)               { sel--; redraw = true; SFX_CURSOR(); }
         if ((g_pressed & BTN_DOWN) && sel < TITLE_ITEMS - 1) { sel++; redraw = true; SFX_CURSOR(); }
         if (g_pressed & BTN_OK) {

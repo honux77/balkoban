@@ -72,6 +72,8 @@ void sprite_player(u8 x, u8 y, u8 dir, u8 frame); // x,y in pixels
 void sprite_hide(void);
 void sprite_box(u8 x, u8 y);                     // sliding crate, pixels
 void sprite_box_hide(void);
+void sprite_penguin(u8 x, u8 y);                 // title penguin (hidden code)
+void sprite_penguin_hide(void);
 void palette_set(u8 idx, u16 rgb);               // RGB16: 0x0GRB (3 bits each)
 void palette_restore(u8 idx);
 void floor_theme(u8 theme);                      // recolour the floor shades
